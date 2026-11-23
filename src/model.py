@@ -21,7 +21,7 @@ import torch.nn as nn
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import average_precision_score, roc_auc_score
-from sklearn.model_selection import GroupShuffleSplit, StratifiedGroupKFold
+from sklearn.model_selection import GroupShuffleSplit, StratifiedGroupKFold, StratifiedKFold
 
 import features as F
 
@@ -94,23 +94,64 @@ def application_blocks(df, block_col="nbhd140"):
     return merged, report
 
 
-def make_folds(df, n_splits=5, seed=SEED):
-    """5 spatial folds: StratifiedGroupKFold on merged neighbourhood blocks."""
+def make_folds(df, n_splits=5, seed=SEED, spatial=True, method="sgkf"):
+    """5 folds.
+    spatial=True, method="sgkf":   StratifiedGroupKFold on merged neighbourhood blocks (main split).
+    spatial=True, method="greedy": randomised greedy split for ALTERNATIVE fold splits - blocks are taken
+        in a random order (seeded) and each goes to the fold with the fewest positives so far (ties: fewest
+        parcels). Needed because StratifiedGroupKFold is almost deterministic on our 128 blocks: shuffle
+        seeds 1 and 2 gave identical folds and seed 3 reproduced the seed-42 folds.
+    spatial=False: ordinary StratifiedKFold on parcels (Group F comparison only)."""
     groups, report = application_blocks(df)
     fold = np.full(len(df), -1)
-    sgkf = StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=seed)
-    for k, (_, va) in enumerate(sgkf.split(np.zeros(len(df)), df["label"], groups)):
+    if spatial and method == "greedy":
+        rng = np.random.default_rng(seed)
+        stats = pd.DataFrame({"g": groups, "y": df["label"].to_numpy()}).groupby("g")["y"].agg(["sum", "size"])
+        pos_k, n_k = np.zeros(n_splits), np.zeros(n_splits)
+        assign = {}
+        for g in rng.permutation(stats.index.to_numpy()):
+            k = np.lexsort((n_k, pos_k))[0]          # fewest positives, then fewest parcels
+            assign[g] = k; pos_k[k] += stats.loc[g, "sum"]; n_k[k] += stats.loc[g, "size"]
+        return np.array([assign[g] for g in groups]), groups, report
+    if spatial:
+        splitter = StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=seed)
+        splits = splitter.split(np.zeros(len(df)), df["label"], groups)
+    else:
+        splits = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=seed).split(
+            np.zeros(len(df)), df["label"])
+    for k, (_, va) in enumerate(splits):
         fold[va] = k
     return fold, groups, report
 
 
+# ----------------------------------------------------------------------------- drift variant (Group G)
+RANK_COLS = ["bf_max_height_m", "bf_mean_height_m", "bf_floors", "act_net_units_500m"]
+
+
+def rank_transform(df, cols=RANK_COLS):
+    """Replace each column by its percentile rank (0-1) WITHIN the snapshot's own table.
+
+    Label-free and applied per snapshot, so a uniform shift between massing versions or permit
+    eras disappears. Declared before seeing 2021; compared on 2021 only once, at the end."""
+    out = df.copy()
+    for c in cols:
+        out[c] = df[c].rank(pct=True, method="average")
+    return out
+
+
 # ----------------------------------------------------------------------------- preprocessing
 class Preprocessor:
-    """log1p (skewed) -> median fill (+ missing indicator) -> standardise. Fit on training rows only."""
+    """log1p (skewed) -> median fill (+ missing indicator) -> standardise; categorical -> one-hot.
+    Fit on training rows only. `no_log` = columns already rank-transformed (Group G)."""
+
+    def __init__(self, no_log=()):
+        self.no_log = set(no_log)
 
     def fit(self, X):
-        Xt = self._log(X)
-        self.cols = list(X.columns)
+        self.cat_cols = [c for c in X.columns if c in F.CATEGORICAL]
+        self.cols = [c for c in X.columns if c not in self.cat_cols]
+        self.categories = {c: sorted(X[c].dropna().unique()) for c in self.cat_cols}
+        Xt = self._log(X[self.cols])
         self.medians = Xt.median()
         # indicator only where missingness is common enough to carry information (> 1% of rows)
         self.missing_cols = [c for c in self.cols if X[c].isna().mean() > 0.01]
@@ -121,6 +162,8 @@ class Preprocessor:
     def _log(self, X):
         X = X.astype("float64").copy()
         for c in X.columns:
+            if c in self.no_log:
+                continue
             if c in SIGNED:
                 X[c] = np.sign(X[c]) * np.log1p(X[c].abs())
             elif c in SKEWED:
@@ -131,14 +174,22 @@ class Preprocessor:
         Xt = self._log(X[self.cols])
         miss = [Xt[c].isna().astype("float64").rename(c + "_missing") for c in self.missing_cols]
         Xt = (Xt.fillna(self.medians) - self.mean) / self.std
-        if miss:
-            Xt = pd.concat([Xt] + miss, axis=1)
+        onehot = [(X[c] == v).astype("float64").rename(f"{c}={v}")
+                  for c in self.cat_cols for v in self.categories[c]]
+        if miss or onehot:
+            Xt = pd.concat([Xt] + miss + onehot, axis=1)
         return Xt.to_numpy(dtype=np.float32)
+
+    def feature_names(self):
+        return (self.cols + [c + "_missing" for c in self.missing_cols] +
+                [f"{c}={v}" for c in self.cat_cols for v in self.categories[c]])
 
     def to_dict(self):
         return {"cols": self.cols, "medians": self.medians.to_dict(), "mean": self.mean.to_dict(),
                 "std": self.std.to_dict(), "missing_cols": self.missing_cols,
-                "skewed": sorted(SKEWED & set(self.cols)), "signed": sorted(SIGNED & set(self.cols))}
+                "categories": self.categories, "no_log": sorted(self.no_log),
+                "skewed": sorted((SKEWED & set(self.cols)) - self.no_log),
+                "signed": sorted(SIGNED & set(self.cols))}
 
 
 # ----------------------------------------------------------------------------- metrics
@@ -214,26 +265,50 @@ def pos_weight_value(y, mode):
     return {"none": 1.0, "sqrt": math.sqrt(neg / pos), "full": neg / pos}[mode]
 
 
-def train_mlp(Xtr, ytr, Xva, yva, params):
-    """Adam + BCEWithLogitsLoss(pos_weight); early stopping on validation PR-AUC; best weights restored."""
-    set_seed(params.get("seed", SEED))
+def train_mlp(Xtr, ytr, Xva, yva, params, wtr=None):
+    """Adam/AdamW + BCEWithLogitsLoss(pos_weight); early stopping on validation PR-AUC; best weights
+    restored.
+
+    Options in `params`:
+      optimizer     "adam" (default) or "adamw" (decoupled weight decay, `weight_decay`)
+      undersample   k -> each epoch uses all positives + a fresh random sample of k x #positives
+                    negatives (no pos_weight is then used: set pos_weight="none")
+    `wtr`: optional per-row weights multiplying the loss (assembly weighting).
+    """
+    seed = params.get("seed", SEED)
+    set_seed(seed)
     torch.set_num_threads(min(8, os.cpu_count() or 1))
     model = SiteMLP(Xtr.shape[1], tuple(params["hidden"]), params["dropout"], params.get("batchnorm", True))
-    opt = torch.optim.Adam(model.parameters(), lr=params["lr"], weight_decay=params.get("weight_decay", 0.0))
+    opt_cls = torch.optim.AdamW if params.get("optimizer", "adam") == "adamw" else torch.optim.Adam
+    opt = opt_cls(model.parameters(), lr=params["lr"], weight_decay=params.get("weight_decay", 0.0))
     pw = torch.tensor(pos_weight_value(ytr, params["pos_weight"]), dtype=torch.float32)
     loss_fn = nn.BCEWithLogitsLoss(pos_weight=pw)
+    loss_rows = nn.BCEWithLogitsLoss(pos_weight=pw, reduction="none")
     Xtr_t, ytr_t = torch.from_numpy(Xtr), torch.from_numpy(ytr.astype(np.float32))
+    wtr_t = torch.from_numpy(wtr.astype(np.float32)) if wtr is not None else None
     Xva_t, yva_t = torch.from_numpy(Xva), torch.from_numpy(yva.astype(np.float32))
-    g = torch.Generator().manual_seed(params.get("seed", SEED))
+    g = torch.Generator().manual_seed(seed)
+    pos_idx = torch.from_numpy(np.flatnonzero(ytr == 1)); neg_idx = torch.from_numpy(np.flatnonzero(ytr == 0))
     bs, best, best_state, wait, hist = params["batch_size"], -1.0, None, 0, []
     for epoch in range(1, params["max_epochs"] + 1):
-        model.train(); perm = torch.randperm(len(Xtr_t), generator=g); total = 0.0
+        model.train(); total = 0.0
+        if params.get("undersample"):
+            n_neg = min(len(neg_idx), int(params["undersample"]) * len(pos_idx))
+            sample = neg_idx[torch.randperm(len(neg_idx), generator=g)[:n_neg]]
+            rows = torch.cat([pos_idx, sample])
+            perm = rows[torch.randperm(len(rows), generator=g)]
+        else:
+            perm = torch.randperm(len(Xtr_t), generator=g)
         for i in range(0, len(perm), bs):
             idx = perm[i:i + bs]
             if len(idx) < 2:            # BatchNorm needs at least 2 rows
                 continue
             opt.zero_grad()
-            loss = loss_fn(model(Xtr_t[idx]), ytr_t[idx])
+            logits = model(Xtr_t[idx])
+            if wtr_t is None:
+                loss = loss_fn(logits, ytr_t[idx])
+            else:
+                loss = (loss_rows(logits, ytr_t[idx]) * wtr_t[idx]).mean()
             loss.backward(); opt.step()
             total += loss.item() * len(idx)
         model.eval()
@@ -262,7 +337,21 @@ def predict_mlp(model, X):
 RULE_FEATURES = {"lot_area_m2": +1, "bf_far": -1, "transit_dist_station_open_or_uc_m": -1, "act_ozsa_500m": +1}
 
 
-def fit_predict(cfg, Xtr_df, ytr, Xva_df, groups_tr):
+def assembly_weights(df):
+    """Per-row training weight for Group C: a positive parcel gets 1 / (number of parcels in its
+    application) - for a parcel in several applications, the smallest application counts (it is a
+    site in its own right there). Positive weights are rescaled to average 1, so the total weight of
+    positives (and the meaning of pos_weight) is unchanged. Negatives keep weight 1."""
+    w = np.ones(len(df))
+    pos = df["label"].to_numpy() == 1
+    apps = df.loc[pos, "app_ids"].str.split(";")
+    size = apps.explode().value_counts()
+    wp = apps.apply(lambda l: 1.0 / min(size[a] for a in l)).to_numpy()
+    w[pos] = wp / wp.mean()
+    return w
+
+
+def fit_predict(cfg, Xtr_df, ytr, Xva_df, groups_tr, wtr=None):
     """Fit one model on training rows and score validation rows. Returns (scores, extras)."""
     kind, params = cfg["model"], cfg.get("params", {})
     if kind == "rule":
@@ -272,7 +361,7 @@ def fit_predict(cfg, Xtr_df, ytr, Xva_df, groups_tr):
         pp = Preprocessor().fit(Xtr_df[cols])
         Z = pp.transform(Xva_df[cols])
         return Z @ np.array([RULE_FEATURES[c] for c in cols], dtype=np.float32), {}
-    pp = Preprocessor().fit(Xtr_df)
+    pp = Preprocessor(no_log=cfg.get("no_log", ())).fit(Xtr_df)
     Xtr, Xva = pp.transform(Xtr_df), pp.transform(Xva_df)
     if kind == "logreg":
         m = LogisticRegression(class_weight="balanced", max_iter=params.get("max_iter", 2000),
@@ -286,46 +375,125 @@ def fit_predict(cfg, Xtr_df, ytr, Xva_df, groups_tr):
     if kind == "mlp":
         # Inner validation (15% of the TRAINING blocks) for early stopping - the outer fold is
         # used only for evaluation, so its score is not inflated by epoch selection.
-        gss = GroupShuffleSplit(n_splits=1, test_size=0.15, random_state=SEED)
+        # The seed also drives this inner split, so seed reruns capture all sources of randomness.
+        gss = GroupShuffleSplit(n_splits=1, test_size=0.15, random_state=params.get("seed", SEED))
         itr, iva = next(gss.split(Xtr, ytr, groups_tr))
-        model, hist, best_epoch = train_mlp(Xtr[itr], ytr[itr], Xtr[iva], ytr[iva], params)
+        model, hist, best_epoch = train_mlp(Xtr[itr], ytr[itr], Xtr[iva], ytr[iva], params,
+                                            None if wtr is None else wtr[itr])
         return predict_mlp(model, Xva), {"model": model, "preproc": pp, "history": hist,
                                          "best_epoch": best_epoch}
     raise ValueError(kind)
 
 
 # ----------------------------------------------------------------------------- experiment runner
-def run_experiment(cfg, df, fold, groups, log=True):
-    """Train on 4 folds, evaluate on the 5th, for all 5 folds. Appends (or replaces, same run_id)
-    one row in reports/experiments.csv. Returns per-fold metrics, out-of-fold scores and extras."""
-    cols = columns_for(cfg["groups"])
+FOLDS_CSV = ROOT / "reports" / "experiments_folds.csv"
+RUNS_DIR = ROOT / "outputs" / "runs"
+
+
+def _upsert(path, new, run_id):
+    """Replace this run's rows in a CSV log (so re-running a run_id never duplicates it)."""
+    old = pd.read_csv(path) if path.exists() else pd.DataFrame()
+    if len(old):
+        old = old[old["run_id"] != run_id]
+    pd.concat([old, new], ignore_index=True).to_csv(path, index=False)
+
+
+def config_hash(cfg):
+    """Fingerprint of everything that affects results (notes excluded)."""
+    import hashlib
+    key = {k: v for k, v in cfg.items() if k != "notes"}
+    return hashlib.md5(json.dumps(key, sort_keys=True, default=str).encode()).hexdigest()[:10]
+
+
+def load_cached(cfg):
+    """Return a previously logged run if its config is unchanged, else None."""
+    if not (EXPERIMENTS_CSV.exists() and FOLDS_CSV.exists()):
+        return None
+    log = pd.read_csv(EXPERIMENTS_CSV)
+    r = log[log["run_id"] == cfg["run_id"]]
+    if r.empty or "config_hash" not in r or r["config_hash"].iloc[0] != config_hash(cfg):
+        return None
+    pf = pd.read_csv(FOLDS_CSV)
+    pf = pf[pf["run_id"] == cfg["run_id"]].sort_values("fold").reset_index(drop=True)
+    hist = sorted(RUNS_DIR.glob(f"{cfg['run_id']}__fold*.csv"))
+    return {"row": r.iloc[0].to_dict(), "per_fold": pf[METRICS + ["pos_rate"]], "cached": True,
+            "histories": [pd.read_csv(h) for h in hist]}
+
+
+def run_experiment(cfg, df, fold, groups, log=True, use_cache=True):
+    """Train on 4 folds, evaluate on the 5th, for all 5 folds.
+
+    cfg keys: run_id, model, groups, params, notes, and optionally
+      add_cols    extra single feature columns (e.g. one zoning feature)
+      fold_split  label of the fold split used (default "spatial_seed42")
+      assembly_weights True -> weight positives by 1/(parcels in their application)
+      no_log      columns already rank-transformed (Group G)
+    Logs one summary row to reports/experiments.csv and one row per fold to
+    reports/experiments_folds.csv (both upserted by run_id); NN learning curves go to outputs/runs/.
+    A run whose config is unchanged is loaded from the logs instead of retrained (use_cache=True).
+    """
+    cfg = {"fold_split": "spatial_seed42", **cfg}
+    if use_cache and log:
+        cached = load_cached(cfg)
+        if cached is not None:
+            return cached
+    cols = columns_for(cfg["groups"]) + list(cfg.get("add_cols", []))
     X, y = df[cols], df["label"].to_numpy()
+    w = assembly_weights(df) if cfg.get("assembly_weights") else None
     oof = np.full(len(df), np.nan); per_fold, extras = [], []
     t0 = time.time()
     for k in sorted(np.unique(fold)):
         tr, va = fold != k, fold == k
-        s, ex = fit_predict(cfg, X[tr], y[tr], X[va], groups[tr])
+        s, ex = fit_predict(cfg, X[tr], y[tr], X[va], groups[tr], None if w is None else w[tr])
         oof[va] = s
         per_fold.append(evaluate(y[va], s, df.loc[va, "app_ids"].to_numpy()))
         extras.append(ex)
     secs = time.time() - t0
     pf = pd.DataFrame(per_fold)
     row = {"run_id": cfg["run_id"], "timestamp": datetime.now().isoformat(timespec="seconds"),
-           "model": cfg["model"], "feature_groups": "+".join(cfg["groups"]), "n_features": len(cols),
-           "params": json.dumps(cfg.get("params", {}), sort_keys=True)}
+           "model": cfg["model"], "feature_groups": "+".join(cfg["groups"]),
+           "add_cols": "+".join(cfg.get("add_cols", [])), "n_features": len(cols),
+           "fold_split": cfg["fold_split"], "params": json.dumps(cfg.get("params", {}), sort_keys=True),
+           "options": json.dumps({k: cfg[k] for k in ("assembly_weights", "no_log") if k in cfg}, default=list)}
     for m in METRICS + ["pos_rate"]:
         row[f"{m}_mean"] = pf[m].mean(); row[f"{m}_std"] = pf[m].std()
+    histories = []
     if cfg["model"] == "mlp":
         row["best_epochs"] = ",".join(str(e["best_epoch"]) for e in extras)
+        histories = [e["history"] for e in extras]
     row["train_time_s"] = round(secs, 1)
     row["notes"] = cfg.get("notes", "")
+    row["config_hash"] = config_hash(cfg)
     if log:
         EXPERIMENTS_CSV.parent.mkdir(exist_ok=True)
-        old = pd.read_csv(EXPERIMENTS_CSV) if EXPERIMENTS_CSV.exists() else pd.DataFrame()
-        if len(old):
-            old = old[old["run_id"] != cfg["run_id"]]
-        pd.concat([old, pd.DataFrame([row])], ignore_index=True).to_csv(EXPERIMENTS_CSV, index=False)
-    return {"row": row, "per_fold": pf, "oof": oof, "extras": extras, "cols": cols}
+        _upsert(EXPERIMENTS_CSV, pd.DataFrame([row]), cfg["run_id"])
+        _upsert(FOLDS_CSV, pf.assign(run_id=cfg["run_id"], fold=range(len(pf)),
+                                     fold_split=cfg["fold_split"]), cfg["run_id"])
+        RUNS_DIR.mkdir(parents=True, exist_ok=True)
+        for k, h in enumerate(histories):
+            h.to_csv(RUNS_DIR / f"{cfg['run_id']}__fold{k}.csv", index=False)
+    return {"row": row, "per_fold": pf, "oof": oof, "extras": extras, "cols": cols,
+            "histories": histories, "cached": False}
+
+
+def annotate(run_id, conclusion):
+    """Write the conclusion into the run's notes ("why ... | conclusion ...") in experiments.csv."""
+    log = pd.read_csv(EXPERIMENTS_CSV)
+    i = log.index[log["run_id"] == run_id]
+    why = str(log.loc[i, "notes"].iloc[0]).split(" | Conclusion:")[0]
+    log.loc[i, "notes"] = f"{why} | Conclusion: {conclusion}"
+    log.to_csv(EXPERIMENTS_CSV, index=False)
+
+
+def compare(run_a, run_b, metric="pr_auc"):
+    """Per-fold difference b - a for two runs on the SAME folds (from experiments_folds.csv)."""
+    pf = pd.read_csv(FOLDS_CSV)
+    a = pf[pf["run_id"] == run_a].set_index("fold")
+    b = pf[pf["run_id"] == run_b].set_index("fold")
+    assert a["fold_split"].iloc[0] == b["fold_split"].iloc[0], "runs use different fold splits"
+    d = (b[metric] - a[metric]).rename("diff")
+    return {"run_a": run_a, "run_b": run_b, "per_fold_diff": d.round(5).tolist(),
+            "mean_diff": d.mean(), "wins_b": int((d > 0).sum()), "n_folds": len(d)}
 
 
 def save_mlp(model, preproc, cfg, path):
