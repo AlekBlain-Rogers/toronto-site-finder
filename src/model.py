@@ -501,3 +501,85 @@ def save_mlp(model, preproc, cfg, path):
     MODELS.mkdir(exist_ok=True)
     torch.save({"state_dict": model.state_dict(), "config": cfg, "n_in": model.net[0].in_features,
                 "preprocessor": preproc.to_dict()}, path)
+
+
+# ----------------------------------------------------------------------------- final training / test
+def fit_full(cfg, df, groups, data_variant=None):
+    """Train one model on ALL rows of the training snapshot (2016).
+
+    Preprocessing is fitted on these rows only. For the NN, 15% of the neighbourhood blocks are held
+    out only for early stopping (same rule as in cross-validation)."""
+    cols = columns_for(cfg["groups"]) + list(cfg.get("add_cols", []))
+    X, y = df[cols], df["label"].to_numpy()
+    kind, params = cfg["model"], cfg.get("params", {})
+    bundle = {"cfg": cfg, "cols": cols, "kind": kind}
+    if kind == "rule":
+        rc = list(RULE_FEATURES)
+        bundle["pp"] = Preprocessor().fit(X[rc]); bundle["cols"] = rc
+        return bundle
+    pp = Preprocessor(no_log=cfg.get("no_log", ())).fit(X)
+    Xt = pp.transform(X)
+    bundle["pp"] = pp
+    if kind == "logreg":
+        bundle["model"] = LogisticRegression(class_weight="balanced", max_iter=params.get("max_iter", 2000),
+                                             C=params.get("C", 1.0)).fit(Xt, y)
+    elif kind == "hgb":
+        bundle["model"] = HistGradientBoostingClassifier(random_state=SEED, **params).fit(Xt, y)
+    elif kind == "mlp":
+        gss = GroupShuffleSplit(n_splits=1, test_size=0.15, random_state=params.get("seed", SEED))
+        itr, iva = next(gss.split(Xt, y, groups))
+        model, hist, best = train_mlp(Xt[itr], y[itr], Xt[iva], y[iva], params)
+        bundle.update(model=model, history=hist, best_epoch=best)
+    return bundle
+
+
+def predict_full(bundle, df):
+    X = df[bundle["cols"]]
+    if bundle["kind"] == "rule":
+        Z = bundle["pp"].transform(X)
+        return Z @ np.array([RULE_FEATURES[c] for c in bundle["cols"]], dtype=np.float32)
+    Xt = bundle["pp"].transform(X)
+    if bundle["kind"] == "mlp":
+        return predict_mlp(bundle["model"], Xt)
+    return bundle["model"].predict_proba(Xt)[:, 1]
+
+
+def _ap_and_recall(y, s):
+    """Fast average precision and recall in the top 1% (same definitions as evaluate())."""
+    order = np.argsort(-s, kind="stable")
+    ys = y[order]
+    npos = ys.sum()
+    if npos == 0:
+        return np.nan, np.nan
+    tp = np.cumsum(ys)
+    ap = (tp[ys == 1] / (np.flatnonzero(ys) + 1)).sum() / npos
+    k = max(1, math.ceil(0.01 * len(y)))
+    return ap, ys[:k].sum() / npos
+
+
+def bootstrap_ci(y, scores, blocks, n_boot=1000, seed=SEED):
+    """Resample whole neighbourhoods (blocks) with replacement; the SAME resamples are used for every
+    model (paired), so differences between models get intervals too.
+    Returns a long DataFrame: boot, model, pr_auc, recall_top1pct."""
+    rng = np.random.default_rng(seed)
+    y = np.asarray(y).astype(int)
+    ub = np.unique(blocks)
+    idx_of = {b: np.flatnonzero(blocks == b) for b in ub}
+    rows = []
+    for b in range(n_boot):
+        pick = rng.choice(ub, size=len(ub), replace=True)
+        idx = np.concatenate([idx_of[p] for p in pick])
+        for name, s in scores.items():
+            ap, rec = _ap_and_recall(y[idx], np.asarray(s)[idx])
+            rows.append((b, name, ap, rec))
+    return pd.DataFrame(rows, columns=["boot", "model", "pr_auc", "recall_top1pct"])
+
+
+def grad_x_input(bundle, df):
+    """Gradient x input on the standardised features: each feature's contribution to the NN logit
+    relative to an 'average parcel' (all-zero standardised input). Rows of df -> DataFrame."""
+    Xt = torch.from_numpy(bundle["pp"].transform(df[bundle["cols"]])).requires_grad_(True)
+    model = bundle["model"]; model.eval()
+    model(Xt).sum().backward()
+    contrib = (Xt.grad * Xt).detach().numpy()
+    return pd.DataFrame(contrib, columns=bundle["pp"].feature_names(), index=df.index)
