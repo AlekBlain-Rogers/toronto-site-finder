@@ -113,12 +113,31 @@ def match_points_to_parcels(points, parcels, max_snap_m=30):
     return out
 
 
+MIN_LOT_M2 = 100   # chosen in notebook 02 from the lot-area distribution
+
+
+def base_universe(parcels):
+    """Snapshot-independent rules (same as notebook 02): drop CONDO and RESERVE parcels,
+    open-space and utility/transportation zones, and lots under MIN_LOT_M2."""
+    keep = (~parcels["F_TYPE"].isin(["CONDO", "RESERVE"]) &
+            ~parcels["zone_category"].isin(EXCLUDED_CATEGORIES) &
+            (parcels["area_m2"] >= MIN_LOT_M2))
+    return parcels[keep].copy()
+
+
+def snapshot_universe(base, ozsa_matched, year):
+    """Base universe minus parcels with an OZ/SA application in the 3 years up to the snapshot."""
+    lo, hi = snapshot_windows(year)["exclude"]
+    recent = ozsa_matched.loc[ozsa_matched["DATE_SUBMITTED"].between(lo, hi), "OBJECTID"].dropna()
+    return base[~base["OBJECTID"].isin(recent)].copy()
+
+
 def snapshot_windows(year):
     """Date windows for one snapshot. Snapshot date = 31 Dec of `year`.
 
     exclude: OZ/SA submitted in the 3 calendar years ending on the snapshot date
     label:   OZ/SA submitted in the label window after the snapshot
     """
-    label_end = {2016: "2021-12-31", 2021: "2025-12-31"}[year]
+    label_end = {2016: "2021-12-31", 2021: "2025-12-31", 2025: "2030-12-31"}[year]   # 2025: unknown
     return {"exclude": (pd.Timestamp(f"{year - 2}-01-01"), pd.Timestamp(f"{year}-12-31")),
             "label": (pd.Timestamp(f"{year + 1}-01-01"), pd.Timestamp(label_end))}

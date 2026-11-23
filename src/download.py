@@ -89,6 +89,10 @@ OPEN_DATA = [
      "address_points.csv"),
     ("building-permits-active-permits", "building-permits-active-permits.csv",
      "building_permits_active.csv"),
+    ("building-permits-cleared-permits", "Cleared Permits 2000 to 2016",
+     "building_permits_cleared_2000_2016.csv"),
+    ("building-permits-cleared-permits", "Cleared Building Permits since 2017.csv",
+     "building_permits_cleared_2017_plus.csv"),
     ("committee-of-adjustment-applications", None, "committee_of_adjustment.csv"),  # None = first CSV
     ("ttc-routes-and-schedules", "TTC Routes and Schedules Data", "ttc_gtfs.zip"),
     # Older subway shapefile: only used for the Line 3 Scarborough RT stations, which closed in
