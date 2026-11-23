@@ -15,6 +15,7 @@ Run from the project root:  python src/stations.py
 from pathlib import Path
 
 import geopandas as gpd
+import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -92,6 +93,59 @@ def go_train():
     return df
 
 
+def planned_stations(existing):
+    """Ontario Line and Scarborough Subway Extension (Line 2 east) stations - under construction by 2025.
+
+    Used ONLY as 'under construction' for the 2025 forecast (student decision 2026-11-22).
+    No official machine-readable file of planned station points was found (searched Toronto and
+    Ontario open data and Metrolinx open data), so each station is placed from the best available
+    source, recorded in the `source` column (accuracy ~100-200 m):
+      - City of Toronto MTSA layer (station point of each protected MTSA), for the 8 new Ontario Line
+        stations that have one; names updated to Metrolinx's current names
+      - interchanges with existing stations: the existing station's coordinates
+      - East Harbour: Wikipedia, "East Harbour Transit Hub" (article coordinates)
+      - Gerrard (Gerrard St E & Carlaw Ave), Lawrence & McCowan, Sheppard & McCowan: the TTC GTFS
+        stops at the intersection that Metrolinx uses as the station name
+      - Scarborough Centre: the GTFS stops at the existing Scarborough Centre bus terminal
+    Station list: Metrolinx, "Ontario Line - What we're building" and
+    "Scarborough Subway Extension - What we're building" (accessed 2026-11-22).
+    """
+    mtsa = gpd.read_file(RAW / "mtsa_2025.geojson")
+    stops = pd.read_csv(RAW / "ttc_gtfs" / "stops.txt")
+    rows = []
+    ol_mtsa = {"King West": "King-Bathurst", "Chinatown": "Queen-Spadina", "Moss Park": "Moss Park",
+               "Distillery District": "Corktown", "Leslieville": "Leslieville", "Cosburn": "Cosburn",
+               "Thorncliffe Park": "Thorncliffe Park", "Flemingdon Park": "Flemingdon Park"}
+    for name, mname in ol_mtsa.items():
+        r = mtsa[mtsa["STATION_NAME"] == mname].iloc[0]
+        rows.append(("Ontario Line", name, r["LATITUDE"], r["LONGITUDE"], f"City of Toronto MTSA layer ({mname})"))
+    for name, (line, ex) in {"Exhibition": ("Lakeshore GO Train", "Exibition"), "Osgoode": ("Line 1", "Osgoode"),
+                             "Queen": ("Line 1", "Queen"), "Pape": ("Line 2", "Pape"),
+                             "Don Valley": ("Line 5", "Don Valley")}.items():
+        r = existing[(existing["line"] == line) & (existing["name"] == ex)].iloc[0]
+        rows.append(("Ontario Line", name, r["lat"], r["lon"], f"interchange: existing {line} {ex} station"))
+    rows.append(("Ontario Line", "East Harbour", 43.6551, -79.3476,
+                 "Wikipedia 'East Harbour Transit Hub' article coordinates"))
+
+    def stop(pattern):
+        m = stops[stops["stop_name"].str.contains(pattern, regex=True)]
+        return m["stop_lat"].mean(), m["stop_lon"].mean()
+    for line, name, pat, src in [
+            ("Ontario Line", "Gerrard", r"^Gerrard St East at Carlaw Ave$", "TTC GTFS stop Gerrard St E at Carlaw Ave"),
+            ("Scarborough Subway Extension", "Lawrence & McCowan", r"^McCowan Rd at Lawrence Ave East",
+             "TTC GTFS stop McCowan Rd at Lawrence Ave E"),
+            ("Scarborough Subway Extension", "Scarborough Centre", r"^Scarborough Centre Station$",
+             "TTC GTFS stops at Scarborough Centre bus terminal"),
+            ("Scarborough Subway Extension", "Sheppard & McCowan", r"^Sheppard Ave East at McCowan Rd$",
+             "TTC GTFS stop Sheppard Ave E at McCowan Rd")]:
+        lat, lon = stop(pat)
+        rows.append((line, name, lat, lon, src))
+    df = pd.DataFrame(rows, columns=["line", "name", "lat", "lon", "source"])
+    df["mode"], df["status"] = "subway", "planned"
+    df["opening_year"], df["closing_year"] = pd.NA, pd.NA
+    return df
+
+
 def build():
     ttc = ttc_rapid_transit()
     srt = scarborough_rt()
@@ -101,8 +155,16 @@ def build():
     go = pd.concat([go, pd.DataFrame([{"name": "Downsview Park", "line": "Barrie GO Train",
                                        "lat": dp["lat"], "lon": dp["lon"], "mode": "go",
                                        "opening_year": 2017, "closing_year": pd.NA}])])
-    stations = pd.concat([ttc, srt, go], ignore_index=True)[
-        ["name", "mode", "line", "lat", "lon", "opening_year", "closing_year"]]
+    built = pd.concat([ttc, srt, go], ignore_index=True)
+    built["status"] = "built"
+    built["source"] = np.where(built["mode"] == "go", "Ontario GO Train stations (2014)",
+                               np.where(built["name"].eq("Ellesmere") & built["mode"].eq("srt"),
+                                        "entered by hand, checked against Line 3 track",
+                                        "TTC GTFS (stops)"))
+    built.loc[built["name"].eq("Downsview Park") & built["mode"].eq("go"), "source"] = \
+        "TTC GTFS Downsview Park station (GO station opened 2017)"
+    stations = pd.concat([built, planned_stations(built)], ignore_index=True)[
+        ["name", "mode", "line", "lat", "lon", "opening_year", "closing_year", "status", "source"]]
 
     # Sanity check: every SRT station should sit on the Line 3 track (within ~100 m)
     lines = gpd.read_file(RAW / "ttc_subway_shapefile" / "TTC_SUBWAY_LINES_WGS84.shp").to_crs(32617)

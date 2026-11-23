@@ -79,7 +79,7 @@ def lot_features(parcels):
 # the 2016 EleZ field matches AVG_HEIGHT (corr 0.92, median diff -0.2 m), NOT MAX_HEIGHT (corr 0.37,
 # median diff -3.7 m). "avg" keeps heights comparable across snapshots and still covers new buildings
 # whose MAX_HEIGHT is 0. "max_of_both" (= max(MAX_HEIGHT, AVG_HEIGHT)) inflates 2019/2025 heights by
-# ~4 m relative to 2016. PENDING STUDENT CONFIRMATION (2026-11-22).
+# ~4 m relative to 2016. "avg" confirmed by the student 2026-11-22.
 HEIGHT_RULE = "avg"
 
 
@@ -151,8 +151,10 @@ def station_sets(year):
     s = pd.read_csv(INTERIM / "stations.csv")
     opening = s["opening_year"].fillna(0); closing = s["closing_year"].fillna(9999)
     ref = 2026 if year == 2025 else year
-    is_open = (opening <= ref) & (closing > year)
+    is_open = (opening <= ref) & (closing > year) & s["status"].ne("planned")
     uc = pd.Series(False, index=s.index)
+    if year == 2025:   # Ontario Line + Scarborough Subway Extension: under construction by 2025
+        uc |= s["status"].eq("planned")
     if year in (2016, 2021):
         uc |= s["line"].eq("Line 5")
     if year == 2016:
@@ -540,8 +542,8 @@ FEATURE_META = {
     "bf_no_building": ("built_form", "0/1", "3D Massing", "No building piece ≥ 10 m² on the lot"),
     "transit_dist_station_open_m": ("transit", "m", "TTC GTFS + GO stations + opening years", "Distance to nearest subway/LRT/RT/GO station open at the snapshot"),
     "transit_dist_station_open_or_uc_m": ("transit", "m", "TTC GTFS + GO stations + opening years", "Same, including stations under construction at the snapshot"),
-    "mtsa_in": ("transit", "0/1", "MTSA (approved 2025) — SECONDARY", "Inside a Major Transit Station Area"),
-    "mtsa_dist_m": ("transit", "m", "MTSA (approved 2025) — SECONDARY", "Distance to nearest MTSA (0 inside)"),
+    "mtsa_in": ("mtsa", "0/1", "MTSA (approved 2025) — SECONDARY", "Inside a Major Transit Station Area (quarantined: own experiment)"),
+    "mtsa_dist_m": ("mtsa", "m", "MTSA (approved 2025) — SECONDARY", "Distance to nearest MTSA, 0 inside (quarantined: own experiment)"),
     "loc_dist_union_m": ("location", "m", "Station coordinates", "Distance to Union Station"),
     "con_heritage": ("constraints", "0/1", "Heritage Register (listed/designated date ≤ snapshot)", "Heritage property on the lot"),
     "con_trca": ("constraints", "0/1", "TRCA Regulation Limit 2025", "≥10% of the lot inside the TRCA regulated area"),
@@ -570,7 +572,8 @@ CATEGORICAL = ["zoning_category"]
 SOURCE_DATE = {
     "Property Boundaries (current)": {2016: "2026 (current)", 2021: "2026 (current)", 2025: "2026 (current)"},
     "3D Massing": {2016: "2016", 2021: "2019", 2025: "2025"},
-    "TTC GTFS + GO stations + opening years": {2016: "stations open ≤ 2016", 2021: "open ≤ 2021", 2025: "open today (2026)"},
+    "TTC GTFS + GO stations + opening years": {2016: "stations open ≤ 2016", 2021: "open ≤ 2021",
+                                               2025: "open today (2026); UC incl. Ontario Line + Scarborough ext."},
     "MTSA (approved 2025) — SECONDARY": {2016: "2025", 2021: "2025", 2025: "2025"},
     "Station coordinates": {2016: "fixed location", 2021: "fixed location", 2025: "fixed location"},
     "Heritage Register (listed/designated date ≤ snapshot)": {2016: "≤ 2016-12-31", 2021: "≤ 2021-12-31", 2025: "≤ 2025-12-31"},
