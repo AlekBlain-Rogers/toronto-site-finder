@@ -74,6 +74,89 @@ def download_trca(filename="trca_regulation_limit_2025.geojson", page_size=2000)
     return path, len(features)
 
 
+# --------------------------------------------------------------------------------------
+# Toronto Open Data (CKAN) downloads
+# --------------------------------------------------------------------------------------
+CKAN = "https://ckan0.cf.opendata.inter.prod-toronto.ca/api/3/action/"
+
+# (package name, exact resource name, local file name). Chosen and confirmed 2026-11-22.
+OPEN_DATA = [
+    ("neighbourhoods", "Neighbourhoods - 4326.geojson", "neighbourhoods_158.geojson"),
+    ("neighbourhoods", "Neighbourhoods - historical 140 - 4326.geojson", "neighbourhoods_140.geojson"),
+    ("secondary-plans", "Secondary Plans Data - 4326.geojson", "secondary_plans_current.geojson"),
+    ("secondary-plans", "Secondary Plans Data 2017 - 4326.geojson", "secondary_plans_2017.geojson"),
+    ("address-points-municipal-toronto-one-address-repository", "Address Points - 4326.csv",
+     "address_points.csv"),
+    ("building-permits-active-permits", "building-permits-active-permits.csv",
+     "building_permits_active.csv"),
+    ("committee-of-adjustment-applications", None, "committee_of_adjustment.csv"),  # None = first CSV
+    ("ttc-routes-and-schedules", "TTC Routes and Schedules Data", "ttc_gtfs.zip"),
+    # Older subway shapefile: only used for the Line 3 Scarborough RT stations, which closed in
+    # 2023 and are therefore missing from the current GTFS feed.
+    ("ttc-subway-shapefiles", "ttc-subway-shapefile-wgs84", "ttc_subway_shapefile.zip"),
+]
+GO_STATIONS_URL = "https://files.ontario.ca/opendata/go_train_stations_xslttransf.zip"
+
+
+def _stream(url, path):
+    """Download a (possibly large) file in chunks so it never sits fully in memory."""
+    with requests.get(url, stream=True, timeout=600) as r:
+        r.raise_for_status()
+        with open(path, "wb") as f:
+            for chunk in r.iter_content(chunk_size=1 << 20):
+                f.write(chunk)
+    print(f"  saved {path.name} ({path.stat().st_size / 1e6:.1f} MB)")
+    return path
+
+
+def _unzip(path):
+    """Extract a zip into a sibling folder with the same name (the zip itself is kept)."""
+    import zipfile
+    out = path.with_suffix("")
+    with zipfile.ZipFile(path) as z:
+        z.extractall(out)
+    print(f"  extracted -> {out.name}/")
+    return out
+
+
+def ckan_resource_url(package, resource_name=None, fmt="CSV"):
+    """Look up a package with package_show and return the download URL of one resource.
+
+    If resource_name is None, return the first resource whose format matches `fmt`
+    (used for packages that publish a single CSV under a changing name).
+    """
+    pkg = requests.get(CKAN + "package_show", params={"id": package}, timeout=60).json()["result"]
+    for res in pkg["resources"]:
+        if resource_name is None and res.get("format", "").upper() == fmt and res["url"].lower().endswith(".csv"):
+            return res["url"]
+        if res["name"] == resource_name:
+            return res["url"]
+    names = [r["name"] for r in pkg["resources"]]
+    raise ValueError(f"Resource {resource_name!r} not found in {package}: {names}")
+
+
+def download_open_data(skip_existing=True):
+    """Download every Toronto Open Data file listed in OPEN_DATA, plus GO Train stations."""
+    RAW_DIR.mkdir(parents=True, exist_ok=True)
+    for package, resource, filename in OPEN_DATA:
+        path = RAW_DIR / filename
+        if skip_existing and path.exists():
+            print(f"{filename}: already present, skipped")
+            continue
+        print(f"{package} / {resource or 'first CSV'}")
+        _stream(ckan_resource_url(package, resource), path)
+        if path.suffix == ".zip":
+            _unzip(path)
+
+    # GO Train stations come from the Ontario open data portal, not the City's.
+    path = RAW_DIR / "go_train_stations.zip"
+    if not (skip_existing and path.exists()):
+        print("data.ontario.ca / go-train-stations")
+        _stream(GO_STATIONS_URL, path)
+        _unzip(path)
+
+
 if __name__ == "__main__":
     download_mtsa()
     download_trca()
+    download_open_data()

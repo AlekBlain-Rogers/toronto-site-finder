@@ -13,16 +13,17 @@
 | Zoning Area + Height Overlay | ✅ present | `Zoning Area - 4326.geojson`, `Zoning Height Overlay - 4326.geojson` |
 | Zoning Lot Coverage (optional) | ❌ missing | — |
 | Major Transit Station Areas | ✅ downloaded | `mtsa_2025.geojson` (120 areas, as expected) |
-| Transit stations (TTC GTFS, GO) | ❌ **missing** | — |
-| Building permits (3 files) | ❌ **missing** | — |
-| Address Points | ❌ **missing** | — |
-| Committee of Adjustment | ❌ **missing** | — |
+| Transit stations (TTC GTFS, GO) | ✅ downloaded → `data/interim/stations.csv` | `ttc_gtfs/`, `go_train_stations/`, `ttc_subway_shapefile/` |
+| Building permits (3 files) | ⚠ active downloaded; 2 cleared files to be added by student | `building_permits_active.csv` |
+| Address Points | ✅ downloaded | `address_points.csv` (525,035 rows) |
+| Committee of Adjustment | ✅ downloaded (not in Dev Apps: no CO/MW types there) | `committee_of_adjustment.csv` |
 | Heritage Register | ✅ present | `Heritage Register Data/HRAPQ32026_OpenData.shp` |
 | TRCA Regulation Limit 2025 | ✅ downloaded | `trca_regulation_limit_2025.geojson` (6,307 polygons) |
 | Neighbourhood Profiles 2016, 2021 | ✅ present (+ 2011 bonus) | `neighbourhood-profiles-{2011,2016}-140-model.csv`, `…-2021-158-model.xlsx` |
-| Neighbourhood boundaries (158) | ❌ **missing** | — |
+| Neighbourhood boundaries (158 + historical 140) | ✅ downloaded | `neighbourhoods_158.geojson`, `neighbourhoods_140.geojson` |
 | Employment Survey tables | ⚠ present, but geographies differ from outline | 2016 & 2020 (zipped), 2024, 2025 `.xlsx` + 2025 Bulletin PDF |
-| Secondary Plan / Employment Area boundaries | ❌ **missing** | — |
+| Secondary Plan boundaries (current + 2017) | ✅ downloaded | `secondary_plans_current.geojson`, `secondary_plans_2017.geojson` |
+| Employment Area boundaries | ❌ not needed (jobs feature uses 2016 SPAs + Centres only) | — |
 | Development Pipeline | ✅ present (no coordinates) | `Development Pipeline.csv` |
 
 The outline `.docx` itself is not in the project folder (a PDF copy was provided in chat).
@@ -147,27 +148,101 @@ The outline `.docx` itself is not in the project folder (a PDF copy was provided
 6. **Massing heights are mostly 2015 LiDAR** in every release, so change in height between snapshots is understated.
 7. **Property Boundaries have no land-use field.** Parks and utilities must come from current zoning.
 
-## 4. Questions to answer before building features
-1. **2021 snapshot:**
-   - (a) Use 2019 massing as "built form at 2021", accepting 2 years of staleness. That is not leakage, just older data.
-   - (b) Look for a 2021/2022 massing release on Toronto Open Data.
-   - (c) Move the test snapshot to 2019. That shortens the training label window (2017–2019), because otherwise it overlaps the test window.
-   - *Suggested: (b), then (a).*
-2. **Missing datasets: download or drop?**
-   - Transit stations and neighbourhood boundaries are essential.
-   - Permits + Address Points and Committee of Adjustment feed the "nearby activity" group. That group could be built from Development Applications alone if needed.
-   - Station opening dates are needed, e.g. the Line 1 extension to Vaughan opened Dec 2017, which is after the 2016 snapshot.
-3. **Employment / Housing Demand Score:**
-   - Accept SPA + Centres coverage (32 SPAs in 2016, 51 in 2024/25).
-   - For 2021, either reuse 2016 SPA shares scaled to the city-wide 2021 total, or use the 2024 table.
-   - Needs SPA boundaries (Official Plan Secondary Plans layer).
-4. **Neighbourhood model:** use 158 everywhere. That means re-allocating 2016 profiles from 140 to 158 (or using a crosswalk), or using 140 for 2016 only.
-5. **Label join:**
-   - Which tolerance for the 18% of points outside a parcel (e.g. nearest parcel within 25 m)?
-   - Should all addresses of a multi-address application become positives?
-6. **Universe filters:**
-   - Drop `RESERVE` parcels.
-   - Drop parcels in open-space or utility zones.
-   - Set a minimum lot area: the 1st percentile is 24 m² and the 5th is 124 m². Pick after a plot.
-   - How to treat `CONDO` parcels (3,779; they are rarely redeveloped)?
-7. **Heritage flag:** time-filter by `LISTED`/`DESIGNATED` date (recommended, since it avoids leakage) or use the current register?
+## 4. Update 2026-11-22 — downloads, stations, universe, labels
+
+Decisions are recorded in `CLAUDE.md`. Downloads come from `src/download.py`, stations from `src/stations.py`, and the universe and labels from `notebooks/02_universe_and_labels.ipynb`.
+
+### New downloads
+- **Committee of Adjustment:** 34,342 rows (MV 31,551 · CO 2,791). These have **addresses only**, so geocoding through Address Points will be needed.
+  - ⚠ Coverage effectively **starts in 2016**: only 345 records fall before 2016, and about 1,500–4,600 per year from 2016 on.
+  - So "CoA activity in the 5 years before 2016" is close to empty, while the same feature for 2021 is fully populated. The two snapshots would not be comparable.
+- **Active permits:** 195,848 rows. `GEO_ID` matches Address Points `ADDRESS_POINT_ID` for **90.9%** of them. Application dates go back to the 1980s, but this file holds only permits that are still active.
+- **GO Train stations:** the file dates from **2014** (63 stations). Downsview Park GO (opened 2017) was added by hand at the location of the Downsview Park subway station.
+- **TTC:** the current GTFS includes Lines 1, 2 and 4 (subway) and Lines 5 and 6 (LRT).
+  - **Line 3 Scarborough RT** closed in 2023, so it is absent from the GTFS. Its stations were recovered from GTFS bus stops at the former stations; **Ellesmere** was entered by hand.
+  - All 5 lie within 20 m of the Line 3 track in the TTC subway shapefile.
+
+### `data/interim/stations.csv` (186 rows)
+- Columns: name, mode (subway / lrt / srt / go), line, lat, lon, opening_year, closing_year.
+- `opening_year` is blank for stations open before 2016.
+- Dated stations: see the table in section 5, question 1.
+
+### Massing: post-2015 buildings in the 2025 file
+- **8,889 footprints** in the 2025 file are new since 2016. Of these, 36% have a LiDAR height source; 53% come from site plans or developer 3D models, and 11% from photogrammetry.
+- **`MAX_HEIGHT = 0` for 69% of new buildings, but `AVG_HEIGHT` is populated** (median ≈ 14 m). So the heights are *estimated*, not missing.
+  - Rule for features: height = `max(MAX_HEIGHT, AVG_HEIGHT)`.
+- Only **11%** of 2016-snapshot positives with a 2017–18 application show a new footprint in 2025. The massing lags construction by years.
+
+### Universe funnel (snapshot date = 31 Dec of the snapshot year)
+| Step | Parcels | Removed |
+|---|---|---|
+| All parcels (12 invalid geometries repaired) | 498,560 | |
+| drop CONDO | 494,781 | 3,779 |
+| drop RESERVE strips | 491,790 | 2,991 |
+| drop open-space zones | 486,823 | 4,967 |
+| drop utility & transportation (UT) zones | 486,239 | 584 |
+| drop lots < **100 m²** | 470,252 | 15,987 |
+| **2016:** drop OZ/SA in 2014–2016 | **468,561** | 1,691 |
+| **2021:** drop OZ/SA in 2019–2021 | **468,393** | 1,859 |
+
+- 25,749 parcels (5%) are **not covered by Zoning By-law 569-2013** (`not_in_bylaw`). They are kept, with an unknown zone.
+
+### Labels
+| | 2016 snapshot | 2021 snapshot |
+|---|---|---|
+| Label window | 2017–2021 | 2022–2025 |
+| Positive parcels | **2,063** | **1,589** |
+| Positive rate | **0.44%** | **0.34%** |
+| OZ/SA applications in window | 1,827 | 1,494 |
+| … reaching a universe parcel | 1,427 | 1,131 |
+| … lost: parcel had OZ/SA in the 3 years before | 266 | 311 |
+| … lost: condo / open-space / UT / sliver | 131 | 50 |
+| … lost: no parcel within 30 m | 3 | 2 |
+| Positives with >1 application (mostly OZ + SA) | 737 | 578 |
+| Applications touching >1 parcel (assemblies) | 558 (39%) | 399 (35%) |
+| Share of positive parcels coming from an assembly | 70% | 69% |
+| Largest assembly | 104 parcels (`21 180550 ESC 20 OZ`) | 25 parcels |
+
+**Point matching (all 21,229 usable OZ/SA address points, all years):**
+| Points within … of a parcel | Count | Share |
+|---|---|---|
+| inside a parcel | 16,314 | 76.8% |
+| ≤ 15 m | 21,152 | 99.6% |
+| ≤ 30 m (rule) | 21,207 | 99.9% |
+| ≤ 50 m | 21,222 | 100% |
+
+- Only 22 points (18 applications) are unmatched. They lie 33–110 m from any parcel.
+- Before matching, 748 rows had no X/Y and 35 had X/Y outside Toronto.
+
+### New leakage findings
+- **`not_in_bylaw` parcels: positive rate ≈ 3.2% (2016) and 2.2% (2021), versus 0.11–0.12% for `residential` parcels.**
+  - Lands left out of By-law 569-2013 often carry site-specific zoning or pending applications, so the category partly encodes development activity.
+  - It must be part of the with/without-zoning experiment.
+- **Small lots of 100–150 m²** had a raised rate in 2016 (0.52% vs 0.25% for 200–300 m²) but not in 2021.
+  - This is partly the current-boundaries problem: townhouse projects subdivide a site into small new lots that carry the application's addresses (spot check: 26 Case Ootes Dr).
+
+## 5. Open questions (as of 2026-11-22)
+*Questions 1–7 from the first inventory were all settled by the student's decisions; see `CLAUDE.md`.*
+
+1. **Station opening years: please confirm.**
+
+   | Stations | `opening_year` |
+   |---|---|
+   | Line 1 extension: Downsview Park, Finch West, York University, Pioneer Village, Highway 407, Vaughan Metropolitan Centre | 2017 |
+   | Downsview Park GO | 2017 |
+   | Line 6 Finch West (18 stops) | 2025 |
+   | Line 5 Eglinton (25 stops) | **2026, uncertain** |
+
+   - Line 5 is in the current GTFS, but the exact opening date wasn't verified. Every one of these years is after 2021, so they only matter for the 2025 forecast.
+   - Line 3 Scarborough RT: 5 stations with `closing_year` 2023.
+2. **Should the 2025 forecast count stations open today (Line 5, Line 6) or only those open at the end of 2025?**
+3. **Committee of Adjustment starts in 2016.** Options for the CoA feature:
+   - drop it
+   - use it for the 2021 snapshot only and exclude it from the model
+   - shorten the look-back window to the 1 year before 2016, which is still sparse
+4. **`not_in_bylaw` zone category (strong leakage suspect).** Options:
+   - keep it as its own category
+   - merge it into "unknown"
+   - drop zoning entirely in the main model and test it only in the zoning experiment
+5. **Assemblies:** 70% of positive parcels come from multi-parcel applications, including one 104-parcel application. Should an experiment weight positives by 1 / (parcels in the application)?
+6. **Building permits:** the two cleared-permit CSVs (2000–2016 and 2017+) are still to be added to `data/raw`.
