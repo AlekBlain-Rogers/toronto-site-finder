@@ -5,6 +5,13 @@ Facts, numbers, tables and figure paths, organised by report section. Every numb
 
 ---
 
+**Data link (for the report's data deliverable):** https://drive.google.com/file/d/1qSL5J6IQi7x9HsgXtmAp4QppN09Crzje/view?usp=sharing
+- `site_finder_data.zip`: 0.45 GB, 28 files, SHA-256 `3be40b31c80872fdb1724352cb93de26fb3507e9de832638dbc8ac9c023048a4`.
+- Get it with `python src/get_data.py`, or download it by hand and unzip it into the project root. Then run `notebooks/site_finder.ipynb` with `RUN_PREP = False`.
+- A full rebuild from the official sources uses `python src/download.py` + `RUN_PREP = True`.
+
+---
+
 ## 1. Problem
 - **Target:** a parcel receives a rezoning (OZ) or site plan (SA) application within the label window. Features describe the parcel *before* the snapshot date (31 Dec).
 - **Snapshots:**

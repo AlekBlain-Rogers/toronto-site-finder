@@ -36,8 +36,14 @@ MGSC 673 (Deep Learning), individual project. The submission notebook is **[`not
    .venv\Scripts\python -m ipykernel install --user --name site-finder
    ```
 2. **Data.** Choose one:
-   - **Quick, recommended for grading:** download `site_finder_data.zip` from the shared Google Drive link and unzip it in the project root. It restores `data/processed`, the files of `data/interim` and `data/raw` that the notebook reads, and `models/final_nn.pt`.
-   - **From the official sources:** `python src/download.py` downloads every raw dataset (City of Toronto CKAN API, City and TRCA ArcGIS services, Ontario GO stations) into `data/raw/` (about 3 GB). It then prints the two Employment Survey tables that must be downloaded by hand from toronto.ca. Then set `RUN_PREP = True`.
+   - **Quick, recommended for grading.** Get `site_finder_data.zip` (0.45 GB) from Google Drive: **DATA_LINK: https://drive.google.com/file/d/1qSL5J6IQi7x9HsgXtmAp4QppN09Crzje/view?usp=sharing**
+     - *Scripted:* `python src/get_data.py` downloads it with gdown, checks its SHA-256 and unzips it into the project root.
+     - *By hand:* download the zip from the link, then unzip it **into the project root**, so that `data/` and `models/` appear next to `src/`.
+     - It restores `data/processed`, the files of `data/interim` and `data/raw` that the notebook reads, and `models/final_nn.pt`.
+     - Then run the notebook with `RUN_PREP = False` (the default).
+   - **From the official sources.** `python src/download.py` downloads every raw dataset (City of Toronto CKAN API, City and TRCA ArcGIS services, Ontario GO stations) into `data/raw/` (about 3 GB).
+     - It then prints the two Employment Survey tables that must be downloaded by hand from toronto.ca.
+     - Then set `RUN_PREP = True`.
 3. **Run** `notebooks/site_finder.ipynb` top to bottom (kernel *site-finder*).
 
 | Mode | Runtime (laptop CPU) |
