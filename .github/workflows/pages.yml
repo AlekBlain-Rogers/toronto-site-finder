@@ -3,6 +3,8 @@
 # It only runs when started by hand (Actions -> "Deploy front end to Pages" -> Run workflow).
 # To enable automatic deploys later: make the repo public (or use Pro/Education), set
 # Settings -> Pages -> Source = "GitHub Actions", and add a `push: branches: [main]` trigger below.
+# Step-by-step instructions: README.md, section "Deploying the Opportunity Map".
+# The base path (/toronto-site-finder/) is set in web/vite.config.ts; the job publishes web/dist.
 name: Deploy front end to Pages
 
 on:

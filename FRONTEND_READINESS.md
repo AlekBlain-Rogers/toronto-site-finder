@@ -59,7 +59,9 @@ python src/make_spotcheck.py    # outputs/shortlist_spotcheck.csv
 - Do not regenerate it unless the backend is re-versioned, because it is frozen at `v1.0-backend`.
 - `python src/data_contract.py` refreshes `outputs/app/DATA_CONTRACT.md`.
 
-## Opportunity Map status (branch `frontend`, Phase 3 complete)
+## Opportunity Map status: complete (`v1.0-app`, merged into `main`)
+**The app is complete.** Phases 1–3 were reviewed on laptop and phone and accepted; it is merged into `main` and tagged `v1.0-app`. It is ready to deploy (see README, "Deploying the Opportunity Map") but not yet published, because the repository is private.
+
 The front end in `web/` is built (Vite + React + TypeScript, MapLibre GL, CARTO Dark Matter basemap). See [`web/README.md`](web/README.md) for commands.
 
 - **Map:** 2D points / 3D towers on the colour-blind-safe teal → violet → magenta ramp; faint non-matching sites (hide toggle); neighbourhood boundaries; selection and list-hover rings; displacement layer (amber) with a "why this matters" note.
@@ -79,6 +81,8 @@ The front end in `web/` is built (Vite + React + TypeScript, MapLibre GL, CARTO 
 | Screenshots (`scripts/screenshots.mjs phase3`) | 31 images in `outputs/figures/ui/phase3_*`; no console errors |
 | Lighthouse 12.2 (real GPU) | desktop 100 / 100 / 100 / 100; mobile 69 / 100 / 100 / 100 (Performance / Accessibility / Best Practices / SEO); details in `outputs/figures/ui/lighthouse/SUMMARY.md` |
 
+**Known limitation (accepted):** mobile Lighthouse Performance is 69 (63 with software graphics). Lighthouse simulates a slow phone; the WebGL map, MapLibre (218 KB gzipped) and about 1 MB of gzipped data keep it below 90. Desktop scores 100. Credits on phones and tablets start folded into the (i) button (also listed in About).
+
 Colour contrast over the translucent panels (axe reports it as "incomplete") was checked by hand: every text colour is at least 6.4:1.
 
 ## Hosting notes
@@ -92,5 +96,5 @@ Colour contrast over the translucent panels (axe reports it as "incomplete") was
 - **Node.js** v26.13.1 + npm 11.20.0; dependencies pinned in `web/package.json` and `web/package-lock.json`. Tests use the installed Google Chrome through `playwright-core` (no browser download).
 
 ## Open decisions (yours)
-1. **Hosting and visibility:** keep the repo private and run locally, or make it public (or get Pro / Education) and enable the Pages workflow.
+1. **Publishing:** make the repo public or use GitHub Pro (Student Developer Pack), then follow the README steps.
 2. **Spot-check results:** fill in `outputs/shortlist_spotcheck.csv`. If many top shortlist parcels turn out unbuildable, the site card could say so, or the shortlist rule could be revisited in a later backend version.

@@ -29,7 +29,7 @@ MGSC 673 (Deep Learning), individual project. The submission notebook is **[`not
 - **Displacement flag:** 2,248 Top 5% parcels hold rental apartment buildings (about 245,000 units).
 
 ## Opportunity Map (web front end)
-An interactive map of the 2025 forecast for investors, planners and residents, in [`web/`](web/) (branch `frontend`).
+An interactive map of the 2025 forecast for investors, planners and residents, in [`web/`](web/).
 
 | Laptop: site list linked to the map | Phone: list tab | Tablet: displacement layer |
 |---|---|---|
@@ -48,6 +48,29 @@ npm install
 npm run dev      # open http://localhost:5173/toronto-site-finder/
 ```
 More commands and checks are in [`web/README.md`](web/README.md).
+
+## Deploying the Opportunity Map
+The site is ready to publish but not deployed: the repository is private, and GitHub Pages on a free account only serves public repositories. The workflow [`.github/workflows/pages.yml`](.github/workflows/pages.yml) runs `npm ci && npm run build` in `web/` (base path `/toronto-site-finder/`, set in `web/vite.config.ts`) and publishes `web/dist`. It only runs when started by hand.
+
+**Step 1: choose one option.**
+- **A. Make the repository public.** Settings → General → Danger Zone → *Change repository visibility* → *Make public*. The code, notebooks and full git history become visible; data stay on Google Drive. Check the course rules on sharing project code first.
+- **B. Keep it private with GitHub Pro**, free through the GitHub Student Developer Pack (https://education.github.com/pack). Once Pro is active on the account, Pages can publish from a private repository. The published *site* is still public; only the repository stays private.
+
+**Step 2: turn on Pages.**
+1. Settings → Pages → *Build and deployment* → Source: **GitHub Actions**.
+2. Actions → **Deploy front end to Pages** → *Run workflow* → branch `main` → *Run workflow*.
+3. Wait for the `build` and `deploy` jobs to turn green (about 2 minutes). The `deploy` job prints the site URL.
+
+**Step 3: check the live site** at **https://alekblain-rogers.github.io/toronto-site-finder/**
+- The map loads and the Filters panel says **566 of 5,285 sites match**.
+- https://alekblain-rogers.github.io/toronto-site-finder/data/model_summary.json returns JSON.
+- About opens, a site card opens, and *Share* copies a link that reopens the same view.
+- The browser console (F12) shows no errors, on a laptop and on a phone.
+- The link preview (title, description, image) shows when the URL is pasted into a chat app or an Open Graph checker.
+
+**Optional, later:**
+- To redeploy automatically on every push, add `push: { branches: [main], paths: ["web/**"] }` under `on:` in the workflow.
+- The base path and the preview URLs assume the repository name `toronto-site-finder`. If you rename it, update `base` in `web/vite.config.ts` and the `og:` / `twitter:` / canonical URLs in `web/index.html`.
 
 ## Reproduce
 1. **Environment.** Python 3.11 on Windows/macOS/Linux, CPU only.
