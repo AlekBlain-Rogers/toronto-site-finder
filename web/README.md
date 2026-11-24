@@ -9,8 +9,17 @@ cd web
 npm install
 npm run dev          # http://localhost:5173/toronto-site-finder/  (also on your LAN: see the "Network" URL)
 npm run build        # production build in web/dist
-npm run screenshots -- phase2   # Playwright screenshots (phone / tablet / laptop) -> outputs/figures/ui/
-node scripts/share-test.mjs     # end-to-end test: build a view, Share, reopen the link in a new tab, compare
+node scripts/serve-dist.mjs 4174   # serve dist like GitHub Pages (gzip): http://localhost:4174/toronto-site-finder/
+```
+
+Checks (each needs the dev server or serve-dist running; pass its URL as the last argument):
+```
+npm run screenshots -- phase3 [url]   # Playwright screenshots, phone / tablet / laptop -> ../outputs/figures/ui/
+node scripts/share-test.mjs [url]     # build a view, Share, reopen the link in a new tab, compare
+node scripts/a11y.mjs [url]           # axe-core on laptop + phone -> ../outputs/figures/ui/a11y_report.json
+node scripts/keyboard-test.mjs [url]  # tab order, focus rings, Escape, dialog focus trap
+node scripts/lighthouse.mjs [url]     # Lighthouse mobile + desktop (LH_GPU=1 to use the real GPU)
+node scripts/og-image.mjs [url]       # regenerate the link-preview image and icons in public/
 ```
 
 - **Base path:** `/toronto-site-finder/`, for GitHub Pages.

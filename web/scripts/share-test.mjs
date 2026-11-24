@@ -13,6 +13,7 @@ const browser = await chromium.launch({
 });
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
 await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: new URL(base).origin });
+await ctx.addInitScript(() => { try { localStorage.setItem("sf-tips-v1", "done"); } catch {} });   // first-visit tips off
 const errors = [];
 const watch = (p, tag) => {
   p.on("console", (m) => m.type() === "error" && errors.push(`${tag}: ${m.text()}`));

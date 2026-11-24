@@ -8,7 +8,7 @@ import { useApp } from "../store";
 export default function SearchBox({ autoFocus = false, onDone }: { autoFocus?: boolean; onDone?: () => void }) {
   const [index, setIndex] = useState<SearchRecord[] | null>(null);
   const [q, setQ] = useState("");
-  const [active, setActive] = useState(0);
+  const [active, setActive] = useState(-1);          // -1 = no option highlighted yet (Enter picks the top result)
   const [open, setOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const select = useApp((s) => s.select);
@@ -36,7 +36,7 @@ export default function SearchBox({ autoFocus = false, onDone }: { autoFocus?: b
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); setActive((a) => Math.min(a + 1, results.length - 1)); }
     else if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
-    else if (e.key === "Enter" && results[active]) { e.preventDefault(); choose(results[active]); }
+    else if (e.key === "Enter" && results.length) { e.preventDefault(); choose(results[Math.max(active, 0)]); }
     else if (e.key === "Escape") { setOpen(false); setQ(""); onDone?.(); }
   };
 
@@ -47,10 +47,10 @@ export default function SearchBox({ autoFocus = false, onDone }: { autoFocus?: b
         id="site-search" ref={inputRef} type="search" value={q} autoComplete="off" spellCheck={false}
         placeholder="Search an address or neighbourhood"
         role="combobox" aria-expanded={open && results.length > 0} aria-controls="site-search-list"
-        aria-activedescendant={open && results[active] ? `opt-${results[active].id}` : undefined}
+        aria-activedescendant={open && active >= 0 && results[active] ? `opt-${results[active].id}` : undefined}
         onFocus={() => { load(); setOpen(true); }}
         onBlur={() => window.setTimeout(() => setOpen(false), 150)}
-        onChange={(e) => { setQ(e.target.value); setActive(0); setOpen(true); }}
+        onChange={(e) => { setQ(e.target.value); setActive(-1); setOpen(true); }}
         onKeyDown={onKey}
         className="glass w-full rounded-xl pl-10 pr-3 py-2.5 text-sm text-slate-50 placeholder:text-slate-400 focus:outline focus:outline-2 focus:outline-glow-teal"
       />

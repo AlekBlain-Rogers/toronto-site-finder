@@ -8,9 +8,17 @@ export default defineConfig({
   server: { port: 5173, strictPort: true },
   build: {
     target: "es2020",
+    sourcemap: true,
     chunkSizeWarningLimit: 1200,
     rollupOptions: {
-      output: { manualChunks: { maplibre: ["maplibre-gl"], react: ["react", "react-dom"] } },
+      // match package files only, so Rollup's shared CommonJS helper is not put in the maplibre chunk
+      // (that would make the entry import MapLibre and defeat the lazy-loaded map)
+      output: {
+        manualChunks(id) {
+          if (id.includes("node_modules/maplibre-gl/")) return "maplibre";
+          if (/node_modules\/(react|react-dom|scheduler)\//.test(id)) return "react";
+        },
+      },
     },
   },
 });

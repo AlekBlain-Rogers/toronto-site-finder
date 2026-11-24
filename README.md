@@ -28,6 +28,27 @@ MGSC 673 (Deep Learning), individual project. The submission notebook is **[`not
 - **Buildable shortlist** (Top 5%, private market, ≥ 4 storeys of unused height, FAR < 1, no rental building, no construction since 2016 in building permits, not in the pipeline): **566 parcels** (backend v1.1), 54 of them in the 35 "Undersupplied hotspot" neighbourhoods.
 - **Displacement flag:** 2,248 Top 5% parcels hold rental apartment buildings (about 245,000 units).
 
+## Opportunity Map (web front end)
+An interactive map of the 2025 forecast for investors, planners and residents, in [`web/`](web/) (branch `frontend`).
+
+| Laptop: site list linked to the map | Phone: list tab | Tablet: displacement layer |
+|---|---|---|
+| ![Laptop list](outputs/figures/ui/phase3_laptop_list.png) | ![Phone list](outputs/figures/ui/phase3_phone_list.png) | ![Tablet displacement](outputs/figures/ui/phase3_tablet_displacement.png) |
+
+- **Map:** 2D points or 3D towers coloured by rank among Toronto properties; presets (buildable shortlist, near transit, undersupplied neighbourhoods, planner view) and custom filters.
+- **Site list** (sortable) and **neighbourhood chart** (housing demand vs supply coming, four quadrants), both linked with the map.
+- **Site card:** tier with its observed 2021 hit rate, the three main reasons, key numbers and warnings (displacement risk, recent construction, prior application, zoning to verify).
+- **Displacement layer** marking top-ranked parcels that hold rental apartment buildings.
+- **About panel** with the test results and limitations; every view is a shareable link. Works on phone, tablet and laptop; axe-core finds no accessibility violations.
+
+**Run locally** (Node.js 20+):
+```
+cd web
+npm install
+npm run dev      # open http://localhost:5173/toronto-site-finder/
+```
+More commands and checks are in [`web/README.md`](web/README.md).
+
 ## Reproduce
 1. **Environment.** Python 3.11 on Windows/macOS/Linux, CPU only.
    ```
@@ -76,10 +97,11 @@ data/processed/    features_{2016,2021,2025}.parquet, scores_{2021,2025}.parquet
 models/            final_nn.pt (weights + fitted preprocessing; not in git, in the data zip)
 notebooks/         site_finder.ipynb (submission) + working notebooks 01-07
 src/               download, stations, universe, features, build_features, prepare, model, use, figures, package_data, data_contract
-outputs/figures/   static figures (final_* = submission notebook)
+outputs/figures/   static figures (final_* = submission notebook; ui/ = front-end screenshots and test reports)
 outputs/app/       web-map exports (frozen v1.1-backend; see outputs/app/DATA_CONTRACT.md)
 outputs/runs/      learning curves of every logged NN run
 reports/           DATA_INVENTORY.md, FEATURES.md, experiments.csv, experiments_folds.csv, report_facts.md
+web/               Opportunity Map front end (Vite + React + MapLibre)
 docs/              DECISIONS.md: every design decision (data, universe, labels, leakage rules, model, outputs)
 ```
 

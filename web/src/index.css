@@ -34,3 +34,16 @@ body { -webkit-font-smoothing: antialiased; }
     @apply inline-flex items-center justify-center rounded-xl border border-white/15 bg-white/5 px-2 py-2 text-center text-xs font-medium text-slate-50 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-glow-teal;
   }
 }
+
+/* Phones / tablets: keep the map controls and the attribution above the bottom sheet's peek height */
+@media (max-width: 1023px) {
+  .maplibregl-ctrl-bottom-right { bottom: 124px !important; }
+}
+
+/* link-preview capture mode: no map controls */
+.capture .maplibregl-ctrl-top-right, .capture .maplibregl-ctrl-bottom-right { display: none; }
+
+/* larger map controls on phones and tablets (target size >= 36 px) */
+@media (max-width: 1023px), (pointer: coarse) {
+  .maplibregl-ctrl-group button { width: 38px !important; height: 38px !important; }
+}

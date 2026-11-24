@@ -47,7 +47,7 @@ page lists what a front end can build on, how to regenerate it, and the decision
 
 ### Other inputs
 - `outputs/shortlist_spotcheck.csv`: the top 20 shortlist parcels, with Google Maps and Street View links and columns to fill in (`looks_buildable`, `notes`).
-- `outputs/figures/smoke_test.png`: screenshot of the smoke test.
+- `outputs/figures/smoke_test.png`: screenshot of the (now deleted) pre-front-end smoke test.
 - `docs/DECISIONS.md`: how every list and flag is defined.
 
 ## How to regenerate the web data
@@ -59,33 +59,38 @@ python src/make_spotcheck.py    # outputs/shortlist_spotcheck.csv
 - Do not regenerate it unless the backend is re-versioned, because it is frozen at `v1.0-backend`.
 - `python src/data_contract.py` refreshes `outputs/app/DATA_CONTRACT.md`.
 
-## How to run the smoke test
-```
-cd web
-python -m http.server 8000
-```
-- Open http://localhost:8000/_smoke/.
-- The panel should say **OK: 158 neighbourhoods, 566 shortlist parcels (= model_summary), 8 files loaded, v1.1-backend**, with "Errors: none".
-- `web/_smoke/` is a throwaway page that uses Leaflet from a CDN and OpenStreetMap tiles. Delete it once the real front end exists.
+## Opportunity Map status (branch `frontend`, Phase 3 complete)
+The front end in `web/` is built (Vite + React + TypeScript, MapLibre GL, CARTO Dark Matter basemap). See [`web/README.md`](web/README.md) for commands.
+
+- **Map:** 2D points / 3D towers on the colour-blind-safe teal → violet → magenta ramp; faint non-matching sites (hide toggle); neighbourhood boundaries; selection and list-hover rings; displacement layer (amber) with a "why this matters" note.
+- **Panels:** Filters (presets + custom filters) · List (virtualized, sortable by rank, lot area, distance to station, neighbourhood) · Neighbourhoods (demand vs supply-coming chart with labelled quadrants). Laptop: side panel + site card. Phone / tablet: bottom sheet with Filters · List · Site tabs and peek / half / full snap points.
+- **Site card:** tier and 2021 hit rate (never a raw probability), three reasons, key numbers, warnings (displacement, recent construction, prior application, zoning unknown), Google Maps / Street View links, Share.
+- **Linked everywhere:** list ↔ map hover and selection, chart ↔ map neighbourhood highlight, all state in a shareable URL hash.
+- **About dialog:** score meaning, tier table, 2021 test results from `model_summary.json`, limitations, data date, credits.
+- **Other:** first-visit tips (3 steps, stored in `localStorage`), empty state with "Reset filters", loading and error states, link previews (Open Graph / Twitter tags, 1200×630 `og-image.png` from the 3D view), `prefers-reduced-motion` respected.
+- **No backend data changed:** the app reads `web/public/data/` exactly as exported from `v1.1-backend`.
+
+### Checks (Phase 3)
+| Check | Result |
+|---|---|
+| axe-core 4.10 (`scripts/a11y.mjs`), laptop + phone, 6 states each | 0 violations of any impact |
+| Keyboard (`scripts/keyboard-test.mjs`) | 5/5 pass: visible focus on every stop, search → card, Escape, About focus trap |
+| Share link (`scripts/share-test.mjs`) | 7/7 pass: same site, preset, 3D mode and camera; no console errors |
+| Screenshots (`scripts/screenshots.mjs phase3`) | 31 images in `outputs/figures/ui/phase3_*`; no console errors |
+| Lighthouse 12.2 (real GPU) | desktop 100 / 100 / 100 / 100; mobile 69 / 100 / 100 / 100 (Performance / Accessibility / Best Practices / SEO); details in `outputs/figures/ui/lighthouse/SUMMARY.md` |
+
+Colour contrast over the translucent panels (axe reports it as "incomplete") was checked by hand: every text colour is at least 6.4:1.
 
 ## Hosting notes
 - **The GitHub repo is private:** https://github.com/AlekBlain-Rogers/toronto-site-finder
-- **GitHub Pages limit:** on a free account, Pages only serves public repositories. Until the repo is made public (or the account has Pro / Education), develop locally (`python -m http.server`, or the framework's dev server).
-- **Static site is enough:** all data are static files under `web/public/data/` (≈ 1 MB gzipped), so no backend server or database is needed.
-  - GitHub Pages, Netlify or Vercel can all serve it once the repo or the build is public.
-- **Base map tiles:** the smoke test uses OpenStreetMap's public tiles, which are fine for development. A public deployment should use a tile provider whose usage policy allows it (e.g. a keyed provider, or self-hosted vector tiles).
+- **GitHub Pages:** `.github/workflows/pages.yml` is included but disabled (manual trigger only). Free accounts serve Pages only from public repositories, so it needs the repo to be public (or Pro / Education).
+- **Static site is enough:** everything is static files (≈ 1 MB gzipped data + ≈ 300 KB gzipped JavaScript), so no backend server or database is needed.
+- **Base map:** CARTO Dark Matter vector tiles with OpenStreetMap / CARTO attribution. A high-traffic public deployment should check CARTO's usage terms.
 
 ## Tooling status
-- **Python:** `.venv` (3.11) with `requirements.txt` (now includes `gdown` for `src/get_data.py`).
-- **Node.js / npm:** **not installed.** To install the current LTS on Windows:
-  - `winget install OpenJS.NodeJS.LTS` (winget is available on this machine), or
-  - the LTS installer from https://nodejs.org.
-  - Then open a new terminal and check `node --version` and `npm --version`.
-- **No framework has been scaffolded.**
+- **Python:** `.venv` (3.11) with `requirements.txt` (includes `gdown` for `src/get_data.py`).
+- **Node.js** v26.13.1 + npm 11.20.0; dependencies pinned in `web/package.json` and `web/package-lock.json`. Tests use the installed Google Chrome through `playwright-core` (no browser download).
 
 ## Open decisions (yours)
-1. **UI/UX design:** pages and panels, what the shortlist view shows, filters (tier, land type, soft site, displacement, neighbourhood quadrant), mobile vs desktop.
-2. **Framework:** e.g. plain HTML + Leaflet / MapLibre, or React / Svelte / Vue with Vite. Choose after the design.
-3. **Map library and tiles:** Leaflet (raster) or MapLibre GL (vector), and which tile provider.
-4. **Hosting and visibility:** keep the repo private and develop locally, or make it public (or get Pro / Education) for GitHub Pages.
-5. **Spot-check results:** fill in `outputs/shortlist_spotcheck.csv`. If many top shortlist parcels are already under construction or unbuildable, the front end should say so (or the shortlist rule could be revisited in a v1.1 backend).
+1. **Hosting and visibility:** keep the repo private and run locally, or make it public (or get Pro / Education) and enable the Pages workflow.
+2. **Spot-check results:** fill in `outputs/shortlist_spotcheck.csv`. If many top shortlist parcels turn out unbuildable, the site card could say so, or the shortlist rule could be revisited in a later backend version.

@@ -3,6 +3,8 @@ import { ALL_QUADRANTS, ALL_TIERS, LAND_TYPE_SHORT, PRESETS, presetOf, type Disp
 import { QUADRANT_COLORS } from "../lib/colors";
 import { useMatches, usePresetCounts } from "../lib/useMatches";
 import type { LandType } from "../lib/types";
+import EmptyState from "./EmptyState";
+import { WarnIcon } from "./Icons";
 import { useApp } from "../store";
 
 const STATION_OPTIONS: { v: number | null; label: string }[] = [
@@ -27,6 +29,7 @@ export default function FilterPanel() {
         <span className="text-2xl font-semibold tabular-nums text-glow-magenta">{status === "ready" ? matched.size.toLocaleString() : "…"}</span>
         <span className="text-slate-300"> of {onLayer.toLocaleString()} sites match</span>
       </p>
+      {status === "ready" && matched.size === 0 && <EmptyState compact />}
 
       <fieldset>
         <legend className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-300">Presets</legend>
@@ -37,7 +40,7 @@ export default function FilterPanel() {
                 preset === p.id ? "border-glow-violet/70 bg-glow-violet/15" : "border-white/10 bg-white/5 hover:bg-white/10"}`}>
               <span className="flex items-center justify-between gap-2">
                 <span className="font-medium text-slate-50">{p.label}</span>
-                <span className="tabular-nums text-xs text-slate-300">{counts[p.id]?.toLocaleString() ?? "…"}</span>
+                <span className="tabular-nums text-xs text-slate-300">{status === "ready" ? counts[p.id]?.toLocaleString() : "…"}</span>
               </span>
               <span className="block text-xs text-slate-300 mt-0.5">{p.hint}</span>
             </button>
@@ -63,6 +66,16 @@ export default function FilterPanel() {
       <Group title="Displacement-flagged sites">
         <Segmented<DisplacementMode> value={filters.displacement} onChange={(v) => patch({ displacement: v })}
           options={[{ v: "show", label: "Show" }, { v: "hide", label: "Hide" }, { v: "only", label: "Only these" }]} />
+        <Toggle label="Displacement layer: mark flagged sites in amber" checked={filters.displacementLayer}
+          onChange={(v) => patch({ displacementLayer: v })} />
+        {filters.displacementLayer && (
+          <div className="flex gap-2 rounded-xl border border-warn-400/60 bg-warn-400/10 p-3 text-xs text-slate-100">
+            <span className="mt-0.5 shrink-0 text-warn-400"><WarnIcon /></span>
+            <p><strong className="text-warn-300">Why this matters.</strong> These high-ranking sites hold a registered rental apartment building.
+              Redevelopment there can displace tenants, many in lower-income neighbourhoods; rental replacement rules apply, and planners
+              may want to protect them rather than promote them.</p>
+          </div>
+        )}
       </Group>
 
       <Group title="Neighbourhood quadrant">
@@ -176,3 +189,4 @@ function Range({ label, value, min, max, step, display, onChange }:
     </div>
   );
 }
+

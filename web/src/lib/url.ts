@@ -32,6 +32,7 @@ export function encode(s: { filters: Filters; selected: number | null; mode: "2d
     if (f.layers.zoningUnknown) q.set("lz", "1");
   }
   if (f.hideNonMatching) q.set("h", "1");
+  if (f.displacementLayer) q.set("dl", "1");
   if (s.selected != null) q.set("sel", String(s.selected));
   q.set("m", s.mode);
   if (s.camera) {
@@ -58,10 +59,11 @@ export function decode(hash: string): UrlState {
       maxStation: q.get("st") !== null ? Number(q.get("st")) : null,
       displacement: (["show", "hide", "only"].includes(q.get("d") ?? "") ? q.get("d") : "show") as Filters["displacement"],
       layers: { institutional: q.get("li") === "1", zoningUnknown: q.get("lz") === "1" },
-      hideNonMatching: false,
+      hideNonMatching: false, displacementLayer: false,
     };
   }
   if (out.filters && q.get("h") === "1") out.filters.hideNonMatching = true;
+  if (out.filters && q.get("dl") === "1") out.filters.displacementLayer = true;   // a preset keeps its own default otherwise
   const sel = q.get("sel");
   if (sel && /^\d+$/.test(sel)) out.selected = Number(sel);
   const m = q.get("m");

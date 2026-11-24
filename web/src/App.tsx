@@ -1,36 +1,39 @@
-import { useEffect, useState } from "react";
-import MapView from "./components/MapView";
+import { lazy, Suspense, useState } from "react";
+// the map (and MapLibre's 218 KB) loads as its own chunk, so the panels paint before it arrives
+const MapView = lazy(() => import("./components/MapView"));
 import ModeToggle from "./components/ModeToggle";
 import Legend from "./components/Legend";
-import FilterPanel from "./components/FilterPanel";
 import SiteCard from "./components/SiteCard";
 import SearchBox from "./components/SearchBox";
-import { presetOf, PRESETS } from "./lib/filters";
+import SidePanel from "./components/SidePanel";
+import BottomSheet from "./components/BottomSheet";
+import AboutDialog from "./components/AboutDialog";
+import Tips from "./components/Tips";
+import EmptyState from "./components/EmptyState";
+import { InfoIcon, SearchIcon } from "./components/Icons";
 import { useMatches } from "./lib/useMatches";
+import { useWide } from "./lib/useMediaQuery";
 import { useApp } from "./store";
 
+const CAPTURE = new URLSearchParams(window.location.search).get("capture") === "og";   // link-preview image mode
+
 export default function App() {
-  const sheetOpen = useApp((s) => s.sheetOpen);
-  const setSheetOpen = useApp((s) => s.setSheetOpen);
   const status = useApp((s) => s.status);
   const error = useApp((s) => s.error);
   const selected = useApp((s) => s.selected);
-  const filters = useApp((s) => s.filters);
   const toast = useApp((s) => s.toast);
+  const setAboutOpen = useApp((s) => s.setAboutOpen);
   const { matched } = useMatches();
   const [phoneSearch, setPhoneSearch] = useState(false);
-  const preset = presetOf(filters);
-  const presetLabel = PRESETS.find((p) => p.id === preset)?.label ?? "Custom filters";
+  const wide = useWide();                     // render only the layout that fits (laptop panels or phone sheet)
 
-  // keep the sheet open whenever a site is selected
-  useEffect(() => { if (selected != null) setSheetOpen(true); }, [selected, setSheetOpen]);
+  if (CAPTURE) return <CaptureView />;
 
   return (
     <div className="fixed inset-0 overflow-hidden bg-night-950 font-sans text-slate-100">
-      <MapView />
-
-      {/* Top bar */}
-      <header className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-start gap-3 p-3 md:p-4">
+      {/* The map is drawn first (absolute, z-0) but comes LAST in the DOM, so keyboard users reach the search,
+          filters and panels before the map's own controls. */}
+      <header className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-start gap-2 p-3 md:gap-3 md:p-4">
         {!phoneSearch && (
           <div className="glass pointer-events-auto shrink-0 rounded-2xl px-4 py-2.5 md:px-5 md:py-3 lg:w-[22rem]">
             <h1 className="text-[15px] md:text-lg font-semibold leading-tight tracking-tight">
@@ -46,61 +49,69 @@ export default function App() {
           <div className="pointer-events-auto ml-auto flex items-center gap-2 md:mr-12">
             <button type="button" onClick={() => setPhoneSearch(true)} aria-label="Search an address"
               className="glass md:hidden rounded-xl p-2.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-glow-teal">
-              <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><circle cx="9" cy="9" r="6" /><path d="m14 14 4 4" /></svg>
+              <SearchIcon className="h-5 w-5" />
+            </button>
+            <button type="button" onClick={() => setAboutOpen(true)} aria-label="About this map"
+              className="glass rounded-xl p-2.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-glow-teal">
+              <InfoIcon className="h-5 w-5" />
             </button>
             <ModeToggle />
           </div>
         )}
       </header>
 
-      {/* Laptop: filters on the left, site card on the right */}
-      <aside aria-label="Filters" className="glass hidden lg:block absolute left-4 top-[6.5rem] bottom-4 z-20 w-[22rem] rounded-2xl p-5 overflow-y-auto">
-        <h2 className="text-base font-semibold mb-3">Find sites</h2>
-        <FilterPanel />
-      </aside>
-      {selected != null && (
+      {wide && <SidePanel />}
+      {wide && selected != null && (
         <aside aria-label="Site details" className="glass hidden lg:block absolute right-4 top-28 bottom-4 z-20 w-[24rem] rounded-2xl p-5 overflow-y-auto">
           <SiteCard />
         </aside>
       )}
 
-      {/* Legend: bottom-left on laptop, above the sheet handle on smaller screens */}
-      <div className="absolute z-10 left-3 bottom-24 lg:left-[24.5rem] lg:bottom-4">
+      <div className="absolute z-10 left-3 bottom-32 lg:left-[24.5rem] lg:bottom-4">
         <Legend />
       </div>
 
-      {/* Phone / tablet: bottom sheet with the site card (when selected) or the filters */}
-      <section aria-label={selected != null ? "Site details" : "Filters"}
-        className={`glass lg:hidden absolute inset-x-0 bottom-0 z-20 rounded-t-3xl transition-transform duration-300 motion-reduce:transition-none ${
-          sheetOpen ? "translate-y-0" : "translate-y-[calc(100%-4.5rem)]"}`}
-        style={{ height: selected != null ? "62vh" : "72vh", paddingBottom: "env(safe-area-inset-bottom)" }}>
-        <button type="button" onClick={() => setSheetOpen(!sheetOpen)} aria-expanded={sheetOpen}
-          className="w-full px-5 pt-2.5 pb-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-glow-teal rounded-t-3xl">
-          <span className="mx-auto mb-2 block h-1.5 w-10 rounded-full bg-white/30" aria-hidden />
-          <span className="flex items-center justify-between gap-3">
-            <span className="font-semibold truncate">{selected != null ? "Site details" : presetLabel}</span>
-            <span className="shrink-0 text-xs text-slate-300 tabular-nums">
-              {status !== "ready" ? "Loading…" : selected != null ? (sheetOpen ? "Hide" : "Show") : `${matched.size.toLocaleString()} sites · ${sheetOpen ? "Hide" : "Filters"}`}
-            </span>
-          </span>
-        </button>
-        <div className="px-5 pb-8 overflow-y-auto" style={{ height: "calc(100% - 4.5rem)" }}>
-          {selected != null ? <SiteCard /> : <FilterPanel />}
-        </div>
-      </section>
+      {status === "ready" && matched.size === 0 && (
+        <div className="absolute inset-x-4 top-24 z-20 mx-auto max-w-sm lg:top-28"><div className="glass rounded-2xl"><EmptyState compact /></div></div>
+      )}
+
+      {!wide && <BottomSheet />}
+      <div className="absolute inset-0 z-0"><Suspense fallback={null}><MapView /></Suspense></div>
+      <AboutDialog />
+      <Tips />
 
       {status === "loading" && (
         <div role="status" className="pointer-events-none absolute inset-0 z-40 grid place-items-center">
-          <div className="glass rounded-2xl px-5 py-3 text-sm text-slate-200">Loading Toronto…</div>
+          <div className="glass flex items-center gap-3 rounded-2xl px-5 py-3 text-sm text-slate-200">
+            <span className="h-3 w-3 animate-ping rounded-full bg-glow-teal motion-reduce:animate-none" aria-hidden />Loading Toronto…
+          </div>
         </div>
       )}
       {status === "error" && (
-        <div role="alert" className="absolute inset-x-4 top-24 z-40 mx-auto max-w-md rounded-xl border border-red-400/50 bg-red-950/90 p-3 text-sm text-red-100">
-          Could not load the map: {error}
+        <div role="alert" className="absolute inset-x-4 top-24 z-50 mx-auto max-w-md rounded-2xl border border-red-400/50 bg-red-950/95 p-4 text-sm text-red-50">
+          <p className="font-semibold">The map could not load</p>
+          <p className="mt-1 text-red-100">{error ?? "Unknown error."} The data and model results are unchanged; this is a connection or browser issue.</p>
+          <button type="button" onClick={() => window.location.reload()}
+            className="mt-3 rounded-xl bg-white px-3 py-1.5 font-semibold text-red-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Reload</button>
         </div>
       )}
-      <div aria-live="polite" className="pointer-events-none absolute inset-x-0 bottom-28 lg:bottom-8 z-50 flex justify-center">
+      <div aria-live="polite" className="pointer-events-none absolute inset-x-0 bottom-36 lg:bottom-8 z-50 flex justify-center">
         {toast && <div className="glass rounded-xl px-4 py-2 text-sm text-slate-50">{toast}</div>}
+      </div>
+    </div>
+  );
+}
+
+/** 1200x630 link-preview frame: the 3D map with a title card (used by scripts/og-image.mjs). */
+function CaptureView() {
+  return (
+    <div className="capture fixed inset-0 overflow-hidden bg-night-950 font-sans text-slate-100">
+      <Suspense fallback={null}><MapView /></Suspense>
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-night-950/90 via-night-950/40 to-transparent" />
+      <div className="absolute left-14 top-1/2 -translate-y-1/2 max-w-[30rem]">
+        <p className="text-sm font-semibold uppercase tracking-[0.2em] text-glow-teal">Toronto Site Finder</p>
+        <h1 className="mt-2 text-5xl font-semibold leading-tight tracking-tight">Opportunity Map</h1>
+        <p className="mt-4 text-xl text-slate-200">Where redevelopment is most likely next, and why. 469,000 parcels ranked; a buildable shortlist of 566 sites.</p>
       </div>
     </div>
   );

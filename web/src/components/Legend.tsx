@@ -7,6 +7,7 @@ export default function Legend() {
   const toggle = useApp((s) => s.toggleLegend);
   const mode = useApp((s) => s.mode);
   const hide = useApp((s) => s.filters.hideNonMatching);
+  const disp = useApp((s) => s.filters.displacementLayer);
   return (
     <section aria-label="Legend" className="glass rounded-2xl text-slate-100 w-[min(18rem,calc(100vw-2rem))]">
       <button type="button" onClick={toggle} aria-expanded={open}
@@ -34,6 +35,8 @@ export default function Legend() {
           <ul className="space-y-1.5 text-slate-300">
             {!hide && <li className="flex items-center gap-2"><span className="inline-block h-2 w-2 rounded-full" style={{ background: CONTEXT_COLOR }} aria-hidden />Sites outside the current filters</li>}
             <li className="flex items-center gap-2"><span className="inline-block h-3 w-3 rounded-full border-2 border-white" aria-hidden />Selected site</li>
+            <li className="flex items-center gap-2"><span className="inline-block h-3 w-3 rounded-full border-2 border-[#7ef3f7]" aria-hidden />Highlighted from the list</li>
+            {disp && <li className="flex items-center gap-2"><span className="inline-block h-3 w-3 rounded-full border-2 border-warn-400" aria-hidden />Displacement risk (rental building)</li>}
             <li className="flex items-center gap-2"><span className="inline-block w-5 border-t border-[#5b6b8c]" aria-hidden />Neighbourhood boundary (158)</li>
           </ul>
         </div>

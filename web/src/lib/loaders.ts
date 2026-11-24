@@ -27,7 +27,7 @@ export async function loadNeighbourhoods(): Promise<NeighbourhoodCollection> {
   const r = await fetch(`${DATA_URL}neighbourhoods_2025.geojson`);
   if (!r.ok) throw new Error(`neighbourhoods: HTTP ${r.status}`);
   const fc = (await r.json()) as NeighbourhoodCollection;
-  useApp.getState().setNeighbourhoods(new Map<string, NeighbourhoodProps>(fc.features.map((f) => [f.properties.name, f.properties])));
+  useApp.getState().setNeighbourhoods(new Map<string, NeighbourhoodProps>(fc.features.map((f) => [f.properties.name, f.properties])), fc);
   return fc;
 }
 

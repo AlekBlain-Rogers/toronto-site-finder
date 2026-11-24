@@ -31,3 +31,5 @@ web/node_modules/
 web/dist/
 web/test-results/
 web/*.tsbuildinfo
+# Lighthouse raw JSON (large; the HTML reports and SUMMARY.md are committed)
+outputs/figures/ui/lighthouse/*.json

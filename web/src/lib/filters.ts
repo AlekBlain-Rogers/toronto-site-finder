@@ -16,6 +16,7 @@ export interface Filters {
   displacement: DisplacementMode;
   layers: { institutional: boolean; zoningUnknown: boolean };
   hideNonMatching: boolean;
+  displacementLayer: boolean;    // amber warning style on displacement-flagged sites
 }
 
 export const ALL_TIERS: Tier[] = ["Top 1%", "1-5%"];
@@ -29,7 +30,7 @@ export const LAND_TYPE_SHORT: Record<string, string> = {
 export const BASE_FILTERS: Filters = {
   tiers: [], shortlistOnly: false, softOnly: false, hideRecent: false, landTypes: [], quadrants: [],
   minLot: 0, maxStation: null, displacement: "show", layers: { institutional: false, zoningUnknown: false },
-  hideNonMatching: false,
+  hideNonMatching: false, displacementLayer: false,
 };
 
 export const PRESETS: { id: Exclude<PresetId, "custom">; label: string; hint: string; filters: Filters }[] = [
@@ -42,7 +43,7 @@ export const PRESETS: { id: Exclude<PresetId, "custom">; label: string; hint: st
   { id: "undersupplied", label: "Undersupplied neighbourhoods", hint: "High jobs per home, little supply coming",
     filters: { ...BASE_FILTERS, quadrants: ["Undersupplied hotspot"], hideRecent: true } },
   { id: "displacement", label: "Planner view: displacement risk", hint: "Top sites with an existing rental apartment building",
-    filters: { ...BASE_FILTERS, displacement: "only", layers: { institutional: false, zoningUnknown: true } } },
+    filters: { ...BASE_FILTERS, displacement: "only", displacementLayer: true, layers: { institutional: false, zoningUnknown: true } } },
 ];
 export const DEFAULT_PRESET: PresetId = "shortlist";
 
@@ -79,6 +80,7 @@ export const sameFilters = (a: Filters, b: Filters) => JSON.stringify(a) === JSO
 
 /** Which preset (if any) the current filters equal. */
 export function presetOf(f: Filters): PresetId {
-  const key = (x: Filters) => JSON.stringify({ ...x, hideNonMatching: false });   // the view toggle is not part of a preset
+  // view toggles (hide non-matching, displacement layer) are not part of a preset, except the planner view's layer
+  const key = (x: Filters) => JSON.stringify({ ...x, hideNonMatching: false, displacementLayer: x.displacement === "only" });
   return PRESETS.find((p) => key(p.filters) === key(f))?.id ?? "custom";
 }
