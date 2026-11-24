@@ -1,4 +1,4 @@
-# Front-end data contract: `outputs/app/` (v1.0-backend, frozen)
+# Front-end data contract: `outputs/app/` (v1.1-backend, frozen)
 
 All files are produced by `notebooks/07_using_the_model.ipynb` from the frozen model `models/final_nn.pt`.
 Nothing in this folder changes unless the backend is re-versioned.
@@ -18,20 +18,20 @@ Nothing in this folder changes unless the backend is re-versioned.
 
 | File | Records | Size | Gzipped (approx.) |
 |---|---|---|---|
-| `top_sites_2025.geojson` | 5,292 | 5.11 MB | 0.55 MB |
-| `institutional_sites_2025.geojson` | 303 | 0.30 MB | 0.03 MB |
-| `zoning_unknown_sites_2025.geojson` | 1,000 | 1.07 MB | 0.13 MB |
+| `top_sites_2025.geojson` | 5,285 | 6.26 MB | 0.58 MB |
+| `institutional_sites_2025.geojson` | 303 | 0.36 MB | 0.03 MB |
+| `zoning_unknown_sites_2025.geojson` | 1,000 | 1.30 MB | 0.14 MB |
 | `neighbourhoods_2025.geojson` | 158 | 0.19 MB | 0.04 MB |
 | `model_summary.json` | 1 | 0.01 MB | 0.00 MB |
 
 ## `top_sites_2025.geojson`
 
-**Main investor layer.** The top 5,000 private-market opportunity parcels by investor rank, plus every buildable-shortlist parcel. Filter `shortlist = true` for the headline list.
+**Main investor layer.** The top 5,000 private-market opportunity parcels by investor rank, plus every buildable-shortlist parcel. Filter `shortlist = true` for the headline list. `recent_construction` parcels stay in this layer (flagged) but are never on the shortlist.
 
-- **Records:** 5,292. **Geometry:** ['MultiPolygon', 'Polygon'].
-- **Values present:** `land_type` = ['private_market']; `tier` = ['1-5%', 'Top 1%']; `shortlist = true` on 599 records; `displacement_flag = true` on 1,264.
+- **Records:** 5,285. **Geometry:** ['MultiPolygon', 'Polygon'].
+- **Values present:** `land_type` = ['private_market']; `tier` = ['1-5%', 'Top 1%']; `shortlist = true` on 566 records; `displacement_flag = true` on 1,264.
 - **Sorted by:** `rank` (ascending).
-- **Null counts:** `address` 121, `shortlist_rank` 4,693, `unused_height_m` 1,004.
+- **Null counts:** `address` 121, `shortlist_rank` 4,719, `unused_height_m` 1,004, `recent_construction_year` 5,095, `recent_construction_status` 5,078, `prior_ozsa_year` 5,191, `prior_ozsa_status` 5,191.
 
 | Field | Type | Units | Meaning / allowed values |
 |---|---|---|---|
@@ -45,7 +45,7 @@ Nothing in this folder changes unless the backend is re-versioned.
 | `reason_1, reason_2, reason_3` | string \| null | — | Plain-language reasons from Integrated Gradients: the 3 largest positive contributions, most important first. Null if fewer than 3 positive concepts. |
 | `land_type` | string | — | From current zoning. Allowed: `private_market`, `institutional`, `zoning_unknown`, `residential_unknown_zone`, `employment` (employment parcels are not exported). |
 | `land_type_label` | string | — | Display label for `land_type` (e.g. "zoning unknown, verify (outside By-law 569-2013)"). |
-| `shortlist` | boolean | — | **Buildable shortlist** (headline list): Top 5% AND soft_site AND private_market AND no displacement flag AND not in the Development Pipeline. |
+| `shortlist` | boolean | — | **Buildable shortlist** (headline list): Top 5% AND soft_site AND private_market AND no displacement flag AND no recent_construction (v1.1) AND not in the Development Pipeline. |
 | `shortlist_rank` | integer \| null | 1 = best | Rank within the shortlist; null when `shortlist` is false. |
 | `soft_site` | boolean | — | Headline soft site: private_market AND unused_height_m ≥ 12 m (4 storeys) AND built_far < 1.0. |
 | `soft_site_3` | boolean | — | Secondary, looser soft site: unused_height_m ≥ 9 m (3 storeys). Mostly house lots. |
@@ -53,6 +53,13 @@ Nothing in this folder changes unless the backend is re-versioned.
 | `built_far` | number | ratio | Current built floor-area ratio from the 2025 3D Massing: Σ footprint × max(1, height / 3 m) / lot area. |
 | `displacement_flag` | boolean | — | Top 5% opportunity parcel holding a registered rental apartment building (RentSafeTO). Always show it. |
 | `rental_units` | integer | units | Confirmed units of registered rental apartment buildings on the parcel (0 if none). |
+| `recent_construction` | boolean | — | v1.1. Building permits show new construction since 2016: a new-building permit (work "New Building" or type "New Building"/"New Houses"), or a shoring / foundation / structural-framing / other partial permit; not an accessory structure; not cancelled/refused/revoked; issued on or after 2016-01-01, or an active new-building permit. Massing heights are mostly 2015 LiDAR, so such parcels can look vacant. Removes the parcel from the shortlist. Show it as "recently built / under construction". |
+| `recent_construction_year` | integer \| null | year | Issue year of the latest qualifying permit; null if none (or if the only qualifying permit is not yet issued). |
+| `recent_construction_status` | string \| null | — | Allowed: `open permit (under construction or pending)`, `permits closed (likely built)`, null when `recent_construction` is false. |
+| `prior_ozsa_2016_2022` | boolean | — | v1.1, information only: an OZ/SA application on this parcel was submitted 2016-01-01 … 2022-12-31. An application is not evidence of construction. |
+| `prior_ozsa_year` | integer \| null | year | Submission year of the most recent such application. |
+| `prior_ozsa_status` | string \| null | — | City status of that application as published (e.g. `Closed`, `Under Review`, `NOAC Issued`, `OMB Approved`, `OMB Appeal`). |
+| `new_footprint_since_2016` | boolean | — | v1.1, information only: the 2025 massing has a footprint ≥ 40 m² on this parcel with no matching 2016 footprint. Failed an evidence check (most are re-traced outlines of pre-2016 buildings), so it is not a removal rule; treat as a weak hint. |
 | `lot_area_m2` | integer | m² | Parcel area. |
 | `dist_station_m` | integer | m | Distance to the nearest rapid-transit station (subway, LRT, GO), open or under construction / planned. |
 | `station_status` | string | — | Status of that nearest station. Allowed: `open`, `under construction / planned`. |
@@ -83,6 +90,13 @@ Example records (geometry abbreviated):
    "built_far": 1.96,
    "displacement_flag": true,
    "rental_units": 899,
+   "recent_construction": false,
+   "recent_construction_year": null,
+   "recent_construction_status": null,
+   "prior_ozsa_2016_2022": false,
+   "prior_ozsa_year": null,
+   "prior_ozsa_status": null,
+   "new_footprint_since_2016": false,
    "lot_area_m2": 40854,
    "dist_station_m": 59,
    "station_status": "under construction / planned"
@@ -115,6 +129,13 @@ Example records (geometry abbreviated):
    "built_far": 3.56,
    "displacement_flag": false,
    "rental_units": 0,
+   "recent_construction": false,
+   "recent_construction_year": null,
+   "recent_construction_status": null,
+   "prior_ozsa_2016_2022": false,
+   "prior_ozsa_year": null,
+   "prior_ozsa_status": null,
+   "new_footprint_since_2016": false,
    "lot_area_m2": 3508,
    "dist_station_m": 162,
    "station_status": "open"
@@ -147,6 +168,13 @@ Example records (geometry abbreviated):
    "built_far": 0.2,
    "displacement_flag": false,
    "rental_units": 0,
+   "recent_construction": false,
+   "recent_construction_year": null,
+   "recent_construction_status": null,
+   "prior_ozsa_2016_2022": false,
+   "prior_ozsa_year": null,
+   "prior_ozsa_status": null,
+   "new_footprint_since_2016": false,
    "lot_area_m2": 5099,
    "dist_station_m": 506,
    "station_status": "open"
@@ -166,7 +194,7 @@ Every institutional opportunity parcel (I, IH, IE, IS, IPW zones): partnership o
 - **Records:** 303. **Geometry:** ['MultiPolygon', 'Polygon'].
 - **Values present:** `land_type` = ['institutional']; `tier` = ['1-5%', '10-25%', '5-10%', 'Rest', 'Top 1%']; `shortlist = true` on 0 records; `displacement_flag = true` on 18.
 - **Sorted by:** `rank` (ascending).
-- **Null counts:** `address` 44, `shortlist_rank` 303, `unused_height_m` 283.
+- **Null counts:** `address` 44, `shortlist_rank` 303, `unused_height_m` 283, `recent_construction_year` 296, `recent_construction_status` 294, `prior_ozsa_year` 298, `prior_ozsa_status` 298.
 
 | Field | Type | Units | Meaning / allowed values |
 |---|---|---|---|
@@ -180,7 +208,7 @@ Every institutional opportunity parcel (I, IH, IE, IS, IPW zones): partnership o
 | `reason_1, reason_2, reason_3` | string \| null | — | Plain-language reasons from Integrated Gradients: the 3 largest positive contributions, most important first. Null if fewer than 3 positive concepts. |
 | `land_type` | string | — | From current zoning. Allowed: `private_market`, `institutional`, `zoning_unknown`, `residential_unknown_zone`, `employment` (employment parcels are not exported). |
 | `land_type_label` | string | — | Display label for `land_type` (e.g. "zoning unknown, verify (outside By-law 569-2013)"). |
-| `shortlist` | boolean | — | **Buildable shortlist** (headline list): Top 5% AND soft_site AND private_market AND no displacement flag AND not in the Development Pipeline. |
+| `shortlist` | boolean | — | **Buildable shortlist** (headline list): Top 5% AND soft_site AND private_market AND no displacement flag AND no recent_construction (v1.1) AND not in the Development Pipeline. |
 | `shortlist_rank` | integer \| null | 1 = best | Rank within the shortlist; null when `shortlist` is false. |
 | `soft_site` | boolean | — | Headline soft site: private_market AND unused_height_m ≥ 12 m (4 storeys) AND built_far < 1.0. |
 | `soft_site_3` | boolean | — | Secondary, looser soft site: unused_height_m ≥ 9 m (3 storeys). Mostly house lots. |
@@ -188,6 +216,13 @@ Every institutional opportunity parcel (I, IH, IE, IS, IPW zones): partnership o
 | `built_far` | number | ratio | Current built floor-area ratio from the 2025 3D Massing: Σ footprint × max(1, height / 3 m) / lot area. |
 | `displacement_flag` | boolean | — | Top 5% opportunity parcel holding a registered rental apartment building (RentSafeTO). Always show it. |
 | `rental_units` | integer | units | Confirmed units of registered rental apartment buildings on the parcel (0 if none). |
+| `recent_construction` | boolean | — | v1.1. Building permits show new construction since 2016: a new-building permit (work "New Building" or type "New Building"/"New Houses"), or a shoring / foundation / structural-framing / other partial permit; not an accessory structure; not cancelled/refused/revoked; issued on or after 2016-01-01, or an active new-building permit. Massing heights are mostly 2015 LiDAR, so such parcels can look vacant. Removes the parcel from the shortlist. Show it as "recently built / under construction". |
+| `recent_construction_year` | integer \| null | year | Issue year of the latest qualifying permit; null if none (or if the only qualifying permit is not yet issued). |
+| `recent_construction_status` | string \| null | — | Allowed: `open permit (under construction or pending)`, `permits closed (likely built)`, null when `recent_construction` is false. |
+| `prior_ozsa_2016_2022` | boolean | — | v1.1, information only: an OZ/SA application on this parcel was submitted 2016-01-01 … 2022-12-31. An application is not evidence of construction. |
+| `prior_ozsa_year` | integer \| null | year | Submission year of the most recent such application. |
+| `prior_ozsa_status` | string \| null | — | City status of that application as published (e.g. `Closed`, `Under Review`, `NOAC Issued`, `OMB Approved`, `OMB Appeal`). |
+| `new_footprint_since_2016` | boolean | — | v1.1, information only: the 2025 massing has a footprint ≥ 40 m² on this parcel with no matching 2016 footprint. Failed an evidence check (most are re-traced outlines of pre-2016 buildings), so it is not a removal rule; treat as a weak hint. |
 | `lot_area_m2` | integer | m² | Parcel area. |
 | `dist_station_m` | integer | m | Distance to the nearest rapid-transit station (subway, LRT, GO), open or under construction / planned. |
 | `station_status` | string | — | Status of that nearest station. Allowed: `open`, `under construction / planned`. |
@@ -218,6 +253,13 @@ Example records (geometry abbreviated):
    "built_far": 14.71,
    "displacement_flag": false,
    "rental_units": 0,
+   "recent_construction": false,
+   "recent_construction_year": null,
+   "recent_construction_status": null,
+   "prior_ozsa_2016_2022": false,
+   "prior_ozsa_year": null,
+   "prior_ozsa_status": null,
+   "new_footprint_since_2016": false,
    "lot_area_m2": 5911,
    "dist_station_m": 201,
    "station_status": "open"
@@ -250,6 +292,13 @@ Example records (geometry abbreviated):
    "built_far": 9.22,
    "displacement_flag": false,
    "rental_units": 0,
+   "recent_construction": false,
+   "recent_construction_year": null,
+   "recent_construction_status": null,
+   "prior_ozsa_2016_2022": false,
+   "prior_ozsa_year": null,
+   "prior_ozsa_status": null,
+   "new_footprint_since_2016": false,
    "lot_area_m2": 6302,
    "dist_station_m": 273,
    "station_status": "open"
@@ -269,7 +318,7 @@ The top 1,000 opportunity parcels outside By-law 569-2013 (`zoning_unknown`, plu
 - **Records:** 1,000. **Geometry:** ['MultiPolygon', 'Polygon'].
 - **Values present:** `land_type` = ['residential_unknown_zone', 'zoning_unknown']; `tier` = ['Top 1%']; `shortlist = true` on 0 records; `displacement_flag = true` on 36.
 - **Sorted by:** `rank` (ascending).
-- **Null counts:** `address` 67, `neighbourhood` 1, `shortlist_rank` 1,000, `unused_height_m` 1,000.
+- **Null counts:** `address` 67, `neighbourhood` 1, `shortlist_rank` 1,000, `unused_height_m` 1,000, `recent_construction_year` 883, `recent_construction_status` 882, `prior_ozsa_year` 938, `prior_ozsa_status` 938.
 
 | Field | Type | Units | Meaning / allowed values |
 |---|---|---|---|
@@ -283,7 +332,7 @@ The top 1,000 opportunity parcels outside By-law 569-2013 (`zoning_unknown`, plu
 | `reason_1, reason_2, reason_3` | string \| null | — | Plain-language reasons from Integrated Gradients: the 3 largest positive contributions, most important first. Null if fewer than 3 positive concepts. |
 | `land_type` | string | — | From current zoning. Allowed: `private_market`, `institutional`, `zoning_unknown`, `residential_unknown_zone`, `employment` (employment parcels are not exported). |
 | `land_type_label` | string | — | Display label for `land_type` (e.g. "zoning unknown, verify (outside By-law 569-2013)"). |
-| `shortlist` | boolean | — | **Buildable shortlist** (headline list): Top 5% AND soft_site AND private_market AND no displacement flag AND not in the Development Pipeline. |
+| `shortlist` | boolean | — | **Buildable shortlist** (headline list): Top 5% AND soft_site AND private_market AND no displacement flag AND no recent_construction (v1.1) AND not in the Development Pipeline. |
 | `shortlist_rank` | integer \| null | 1 = best | Rank within the shortlist; null when `shortlist` is false. |
 | `soft_site` | boolean | — | Headline soft site: private_market AND unused_height_m ≥ 12 m (4 storeys) AND built_far < 1.0. |
 | `soft_site_3` | boolean | — | Secondary, looser soft site: unused_height_m ≥ 9 m (3 storeys). Mostly house lots. |
@@ -291,6 +340,13 @@ The top 1,000 opportunity parcels outside By-law 569-2013 (`zoning_unknown`, plu
 | `built_far` | number | ratio | Current built floor-area ratio from the 2025 3D Massing: Σ footprint × max(1, height / 3 m) / lot area. |
 | `displacement_flag` | boolean | — | Top 5% opportunity parcel holding a registered rental apartment building (RentSafeTO). Always show it. |
 | `rental_units` | integer | units | Confirmed units of registered rental apartment buildings on the parcel (0 if none). |
+| `recent_construction` | boolean | — | v1.1. Building permits show new construction since 2016: a new-building permit (work "New Building" or type "New Building"/"New Houses"), or a shoring / foundation / structural-framing / other partial permit; not an accessory structure; not cancelled/refused/revoked; issued on or after 2016-01-01, or an active new-building permit. Massing heights are mostly 2015 LiDAR, so such parcels can look vacant. Removes the parcel from the shortlist. Show it as "recently built / under construction". |
+| `recent_construction_year` | integer \| null | year | Issue year of the latest qualifying permit; null if none (or if the only qualifying permit is not yet issued). |
+| `recent_construction_status` | string \| null | — | Allowed: `open permit (under construction or pending)`, `permits closed (likely built)`, null when `recent_construction` is false. |
+| `prior_ozsa_2016_2022` | boolean | — | v1.1, information only: an OZ/SA application on this parcel was submitted 2016-01-01 … 2022-12-31. An application is not evidence of construction. |
+| `prior_ozsa_year` | integer \| null | year | Submission year of the most recent such application. |
+| `prior_ozsa_status` | string \| null | — | City status of that application as published (e.g. `Closed`, `Under Review`, `NOAC Issued`, `OMB Approved`, `OMB Appeal`). |
+| `new_footprint_since_2016` | boolean | — | v1.1, information only: the 2025 massing has a footprint ≥ 40 m² on this parcel with no matching 2016 footprint. Failed an evidence check (most are re-traced outlines of pre-2016 buildings), so it is not a removal rule; treat as a weak hint. |
 | `lot_area_m2` | integer | m² | Parcel area. |
 | `dist_station_m` | integer | m | Distance to the nearest rapid-transit station (subway, LRT, GO), open or under construction / planned. |
 | `station_status` | string | — | Status of that nearest station. Allowed: `open`, `under construction / planned`. |
@@ -321,6 +377,13 @@ Example records (geometry abbreviated):
    "built_far": 1.98,
    "displacement_flag": false,
    "rental_units": 0,
+   "recent_construction": false,
+   "recent_construction_year": null,
+   "recent_construction_status": null,
+   "prior_ozsa_2016_2022": true,
+   "prior_ozsa_year": 2022,
+   "prior_ozsa_status": "Closed",
+   "new_footprint_since_2016": true,
    "lot_area_m2": 28801,
    "dist_station_m": 281,
    "station_status": "open"
@@ -353,6 +416,13 @@ Example records (geometry abbreviated):
    "built_far": 2.37,
    "displacement_flag": false,
    "rental_units": 0,
+   "recent_construction": false,
+   "recent_construction_year": null,
+   "recent_construction_status": null,
+   "prior_ozsa_2016_2022": false,
+   "prior_ozsa_year": null,
+   "prior_ozsa_status": null,
+   "new_footprint_since_2016": false,
    "lot_area_m2": 16243,
    "dist_station_m": 481,
    "station_status": "under construction / planned"
@@ -405,7 +475,7 @@ Example records (geometry abbreviated):
    "quadrant": "Competitive",
    "top1_opportunity": 90,
    "top1_private_market": 83,
-   "shortlist_count": 51,
+   "shortlist_count": 50,
    "mean_percentile": 4.174,
    "renter_share": 0.695,
    "median_hh_income_2020": 80000
@@ -460,7 +530,7 @@ A single JSON object with the headline numbers for an "About the model" panel. T
 Example (excerpt):
 ```json
 {
- "version": "v1.0-backend",
+ "version": "v1.1-backend",
  "tiers": {
   "Top 1%": {
    "hit_rate_2021": 0.0867,
@@ -496,8 +566,8 @@ Example (excerpt):
 }
 {
  "investor_view": {
-  "shortlist_rule": "Top 5% opportunity AND soft_site AND private_market AND no displacement flag AND not in the pipeline",
-  "shortlist_parcels": 599,
+  "shortlist_rule": "Top 5% opportunity AND soft_site AND private_market AND no displacement flag AND no recent construction AND not in the pipeline",
+  "shortlist_parcels": 566,
   "land_type_counts": {
    "private_market": {
     "opportunity": 441011,

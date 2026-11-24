@@ -6,7 +6,7 @@ Facts, numbers, tables and figure paths, organised by report section. Every numb
 ---
 
 **Data link (for the report's data deliverable):** https://drive.google.com/file/d/1qSL5J6IQi7x9HsgXtmAp4QppN09Crzje/view?usp=sharing
-- `site_finder_data.zip`: 0.45 GB, 28 files, SHA-256 `3be40b31c80872fdb1724352cb93de26fb3507e9de832638dbc8ac9c023048a4`.
+- `site_finder_data.zip`: 0.45 GB, 28 files, SHA-256 `e73a3b4c87bbb52c8d784d32a0681e3907d5f582d43b398e8c131f3dcf0b5c67`.
 - Get it with `python src/get_data.py`, or download it by hand and unzip it into the project root. Then run `notebooks/site_finder.ipynb` with `RUN_PREP = False`.
 - A full rebuild from the official sources uses `python src/download.py` + `RUN_PREP = True`.
 
@@ -283,9 +283,17 @@ Facts, numbers, tables and figure paths, organised by report section. Every numb
   - 75% of soft_site_3 parcels are low-rise house lots (10 m limit), against 32% under the 4-storey rule.
   - Height limit is mapped for 94.6% of private-market parcels; 80% of RA parcels are missing it.
 - **Buildable shortlist (headline investor list)** = Top 5% opportunity AND soft_site AND private_market AND no displacement flag AND not in the pipeline.
-  - Funnel: 21,627 Top 5% opportunity → 13,101 private market → 606 soft sites → **599 shortlist**. The displacement filter removes 7.
-  - **599 parcels: 125 in the Top 1%, 474 in 1–5%; 57 in Undersupplied hotspots.**
-  - With the 3-storey rule it would be 1,318.
+  - Funnel: 21,627 Top 5% opportunity → 13,101 private market → 606 soft sites → 599 without a displacement flag → **566 without recent construction (v1.1)**.
+  - The displacement filter removes 7.
+  - The v1.1 recent-construction rule removes 33: building permits since 2016 show them built (7) or under construction / pending (26). Examples: 1 Bloor St W, 10 Wilson Heights Blvd, 35 Richmond St E, 399 Adelaide St W.
+  - **566 parcels: 111 in the Top 1%, 455 in 1–5%; 54 in Undersupplied hotspots** (v1.0: 599; 125; 57).
+  - With the 3-storey rule it would be 1,247.
+- **Recent construction (v1.1)** = new-building, shoring, foundation, framing or other partial permit; not an accessory structure; not cancelled, refused or revoked; issued on or after 2016-01-01, or an open new-building permit.
+  - 37,174 qualifying permits; 87% located (73% by GEO_ID, the rest by street address).
+  - 14,575 parcels flagged; 306 of the 3,938 Top 1% opportunity parcels.
+- **Information-only fields (v1.1):**
+  - prior_ozsa_2016_2022: 3,059 parcels, 140 in the Top 1%.
+  - new_footprint_since_2016: 2,722 parcels. It failed the evidence check (0 of 10 examples newly built; all were 2015-LiDAR outlines).
 - **Top 10 of the buildable shortlist (2025)** (all Top 1%; "apps" = development applications within 500 m in the last 5 years):
 
 | # | Address (OBJECTID) | Neighbourhood | Percentile | Lot m² | Built FAR | Unused height (m) | Reasons |
@@ -298,12 +306,13 @@ Facts, numbers, tables and figure paths, organised by report section. Every numb
 | 6 | 3850 Sheppard Ave E | Tam O'Shanter-Sullivan | 0.068 | 95,462 | 0.96 | 22 | large lot (top 1%); 5 apps; 4 buildings on the lot |
 | 7 | no address (5482463; 43.6441, −79.3926) | Wellington Place | 0.069 | 2,750 | 0.00 | 18 | large lot; 31 apps; vacant lot |
 | 8 | 805 Don Mills Rd | Flemingdon Park | 0.070 | 14,364 | 0.00 | 14 | large lot (top 1%); 11 apps; vacant lot |
-| 9 | 10 Wilson Heights Blvd | Clanton Park | 0.077 | 10,767 | 0.00 | 56 | large lot (top 1%); 6 apps; no existing building |
-| 10 | 3801 Bloor St W | Etobicoke City Centre | 0.079 | 8,708 | 0.00 | 15 | large lot (top 1%); 18 apps; no existing building |
+| 9 | 3801 Bloor St W | Etobicoke City Centre | 0.079 | 8,708 | 0.00 | 15 | large lot (top 1%); 18 apps; no existing building |
+| 10 | 1360 Bloor St W | Junction-Wallace Emerson | 0.081 | 3,342 | 0.97 | 26 | large lot (top 2%); 23 apps; existing FAR 1.0 |
 
-- **Shortlist in Undersupplied hotspots (57),** best first:
+  (v1.1. v1.0 had 10 Wilson Heights Blvd at #9; its permits since Dec 2025, 531 units, now remove it.)
+
+- **Shortlist in Undersupplied hotspots (54),** best first:
   - 36 Wychwood Park (Wychwood, 15,651 m²)
-  - 54 Woodfield Rd (Greenwood-Coxwell)
   - 1335 and 1963 Eglinton Ave W
   - 1070 Eastern Ave
   - 716 Pape Ave
@@ -336,11 +345,11 @@ Facts, numbers, tables and figure paths, organised by report section. Every numb
 | Oversupplied | 35 | 910 | 212 | 0.54 | 0.68 |
 
   - **Highest-demand hotspots:** University (69.9 jobs per home), Cabbagetown-South St. James Town (36.7), Playter Estates-Danforth (28.0), Trinity-Bellwoods (26.1), Palmerston-Little Italy (25.2), North Riverdale (25.2), Blake-Jones (23.0), Casa Loma (22.5).
-  - **Buildable shortlist parcels in hotspots:** 57 of 599 (see above).
+  - **Buildable shortlist parcels in hotspots:** 54 of 566 (see above).
 - **Exports (`outputs/app/`, documented in `outputs/app/DATA_CONTRACT.md`):**
-  - top_sites_2025.geojson: 5,292 parcels, 5.1 MB (0.55 MB gzipped); 599 with `shortlist = true`
-  - institutional_sites_2025.geojson: 303 parcels, 0.30 MB
-  - zoning_unknown_sites_2025.geojson: 1,000 parcels, 1.07 MB
+  - top_sites_2025.geojson: 5,285 parcels, 6.3 MB (0.6 MB gzipped); 566 with `shortlist = true`
+  - institutional_sites_2025.geojson: 303 parcels, 0.36 MB
+  - zoning_unknown_sites_2025.geojson: 1,000 parcels, 1.30 MB
   - neighbourhoods_2025.geojson: 158 neighbourhoods, 0.19 MB
   - model_summary.json
 - **Figures:**

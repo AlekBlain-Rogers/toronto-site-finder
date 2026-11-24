@@ -22,7 +22,7 @@ SITE_FIELDS = [
     ("reason_1, reason_2, reason_3", "string \\| null", "—", "Plain-language reasons from Integrated Gradients: the 3 largest positive contributions, most important first. Null if fewer than 3 positive concepts."),
     ("land_type", "string", "—", "From current zoning. Allowed: `private_market`, `institutional`, `zoning_unknown`, `residential_unknown_zone`, `employment` (employment parcels are not exported)."),
     ("land_type_label", "string", "—", "Display label for `land_type` (e.g. \"zoning unknown, verify (outside By-law 569-2013)\")."),
-    ("shortlist", "boolean", "—", "**Buildable shortlist** (headline list): Top 5% AND soft_site AND private_market AND no displacement flag AND not in the Development Pipeline."),
+    ("shortlist", "boolean", "—", "**Buildable shortlist** (headline list): Top 5% AND soft_site AND private_market AND no displacement flag AND no recent_construction (v1.1) AND not in the Development Pipeline."),
     ("shortlist_rank", "integer \\| null", "1 = best", "Rank within the shortlist; null when `shortlist` is false."),
     ("soft_site", "boolean", "—", "Headline soft site: private_market AND unused_height_m ≥ 12 m (4 storeys) AND built_far < 1.0."),
     ("soft_site_3", "boolean", "—", "Secondary, looser soft site: unused_height_m ≥ 9 m (3 storeys). Mostly house lots."),
@@ -30,6 +30,13 @@ SITE_FIELDS = [
     ("built_far", "number", "ratio", "Current built floor-area ratio from the 2025 3D Massing: Σ footprint × max(1, height / 3 m) / lot area."),
     ("displacement_flag", "boolean", "—", "Top 5% opportunity parcel holding a registered rental apartment building (RentSafeTO). Always show it."),
     ("rental_units", "integer", "units", "Confirmed units of registered rental apartment buildings on the parcel (0 if none)."),
+    ("recent_construction", "boolean", "—", "v1.1. Building permits show new construction since 2016: a new-building permit (work \"New Building\" or type \"New Building\"/\"New Houses\"), or a shoring / foundation / structural-framing / other partial permit; not an accessory structure; not cancelled/refused/revoked; issued on or after 2016-01-01, or an active new-building permit. Massing heights are mostly 2015 LiDAR, so such parcels can look vacant. Removes the parcel from the shortlist. Show it as \"recently built / under construction\"."),
+    ("recent_construction_year", "integer \| null", "year", "Issue year of the latest qualifying permit; null if none (or if the only qualifying permit is not yet issued)."),
+    ("recent_construction_status", "string \| null", "—", "Allowed: `open permit (under construction or pending)`, `permits closed (likely built)`, null when `recent_construction` is false."),
+    ("prior_ozsa_2016_2022", "boolean", "—", "v1.1, information only: an OZ/SA application on this parcel was submitted 2016-01-01 … 2022-12-31. An application is not evidence of construction."),
+    ("prior_ozsa_year", "integer \| null", "year", "Submission year of the most recent such application."),
+    ("prior_ozsa_status", "string \| null", "—", "City status of that application as published (e.g. `Closed`, `Under Review`, `NOAC Issued`, `OMB Approved`, `OMB Appeal`)."),
+    ("new_footprint_since_2016", "boolean", "—", "v1.1, information only: the 2025 massing has a footprint ≥ 40 m² on this parcel with no matching 2016 footprint. Failed an evidence check (most are re-traced outlines of pre-2016 buildings), so it is not a removal rule; treat as a weak hint."),
     ("lot_area_m2", "integer", "m²", "Parcel area."),
     ("dist_station_m", "integer", "m", "Distance to the nearest rapid-transit station (subway, LRT, GO), open or under construction / planned."),
     ("station_status", "string", "—", "Status of that nearest station. Allowed: `open`, `under construction / planned`."),
@@ -52,7 +59,8 @@ NB_FIELDS = [
 ]
 FILES = {
     "top_sites_2025.geojson": ("**Main investor layer.** The top 5,000 private-market opportunity parcels by investor rank, plus every "
-                               "buildable-shortlist parcel. Filter `shortlist = true` for the headline list.", SITE_FIELDS),
+                               "buildable-shortlist parcel. Filter `shortlist = true` for the headline list. `recent_construction` parcels stay in this "
+                               "layer (flagged) but are never on the shortlist.", SITE_FIELDS),
     "institutional_sites_2025.geojson": ("Every institutional opportunity parcel (I, IH, IE, IS, IPW zones): partnership opportunities, "
                                          "not purchasable on the open market.", SITE_FIELDS),
     "zoning_unknown_sites_2025.geojson": ("The top 1,000 opportunity parcels outside By-law 569-2013 (`zoning_unknown`, plus "
@@ -74,7 +82,7 @@ def _examples(features, n=2):
 
 
 def build():
-    L = ["# Front-end data contract: `outputs/app/` (v1.0-backend, frozen)", "",
+    L = ["# Front-end data contract: `outputs/app/` (v1.1-backend, frozen)", "",
          "All files are produced by `notebooks/07_using_the_model.ipynb` from the frozen model `models/final_nn.pt`.",
          "Nothing in this folder changes unless the backend is re-versioned.", "",
          "## Common conventions",

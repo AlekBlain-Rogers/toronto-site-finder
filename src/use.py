@@ -134,6 +134,125 @@ def unused_capacity(f, max_far=1.0):
     return out
 
 
+# ----------------------------------------------------------------------------- v1.1: recent construction / history
+# Permit classes counted as (major) new construction
+NEW_BUILDING_WORK = {"New Building"}
+NEW_BUILDING_TYPES = {"New Building", "New Houses"}
+MAJOR_CONSTRUCTION_WORK = {"Partial Permit - Shoring", "Partial Permit - Foundation", "Partial Permit - Structural Framing",
+                           "Partial Permit - Other", "Shoring"}
+ACCESSORY_STRUCTURES = ["Garage", "Accessory", "Shed", "Carport", "Deck", "Fence", "Pool", "Retaining Wall", "Sign",
+                        "Tent", "Canopy"]
+DEAD_STATUSES = {"Refusal Notice", "Pending Cancellation", "Revocation Pending", "Cancelled", "Refused", "Revoked",
+                 "Abandoned", "Application Withdrawn"}
+OPEN_STATUSES = {"Inspection", "Permit Issued", "Revision Issued", "Under Review", "Issuance Pending",
+                 "Examiner's Notice Sent", "Not Started", "Work Not Started", "Response Received", "Ready for Issuance",
+                 "Application Acceptable", "Open"}
+_STREET_TYPE = {"ST": "St", "AVE": "Ave", "RD": "Rd", "BLVD": "Blvd", "DR": "Dr", "CRES": "Cres", "CRT": "Crt", "PL": "Pl",
+                "LANE": "Lane", "SQ": "Sq", "TER": "Ter", "WAY": "Way", "CIR": "Cir", "GDNS": "Gdns", "PKWY": "Pkwy",
+                "TRL": "Trl", "GT": "Gt", "PARK": "Park"}
+
+
+def construction_permits(since="2016-01-01"):
+    """Building permits that signal new construction (v1.1 rule), located as points (EPSG:32617).
+
+    Counted: work "New Building" or permit type "New Building" / "New Houses", or a major-construction partial permit
+    (shoring, foundation, structural framing, other partial); not an accessory structure; not cancelled / refused /
+    revoked; and issued on or after `since`, or a new-building permit still in the ACTIVE file (issued or not).
+    Located by GEO_ID -> Address Point; if missing, by the street address string -> Address Point ADDRESS_FULL."""
+    cols = ["PERMIT_NUM", "PERMIT_TYPE", "STRUCTURE_TYPE", "WORK", "GEO_ID", "ISSUED_DATE", "STATUS",
+            "DWELLING_UNITS_CREATED", "STREET_NUM", "STREET_NAME", "STREET_TYPE", "STREET_DIRECTION"]
+    fr = []
+    for f, src in [("building_permits_cleared_2000_2016.csv", "cleared"), ("building_permits_cleared_2017_plus.csv", "cleared"),
+                   ("building_permits_active.csv", "active")]:
+        d = pd.read_csv(RAW / f, usecols=lambda c: c in cols, low_memory=False); d["src"] = src; fr.append(d)
+    bp = pd.concat(fr, ignore_index=True)
+    for c in ["WORK", "PERMIT_TYPE", "STRUCTURE_TYPE", "STATUS"]:
+        bp[c] = bp[c].astype(str).str.strip()
+    bp["ISSUED_DATE"] = pd.to_datetime(bp["ISSUED_DATE"], format="mixed", errors="coerce")
+    new_bldg = bp["WORK"].isin(NEW_BUILDING_WORK) | bp["PERMIT_TYPE"].isin(NEW_BUILDING_TYPES)
+    major = bp["WORK"].isin(MAJOR_CONSTRUCTION_WORK)
+    accessory = bp["STRUCTURE_TYPE"].str.contains("|".join(ACCESSORY_STRUCTURES), case=False, na=False)
+    alive = ~bp["STATUS"].isin(DEAD_STATUSES)
+    keep = (new_bldg | major) & ~accessory & alive & ((bp["ISSUED_DATE"] >= since) | (bp["src"].eq("active") & new_bldg))
+    bp = bp[keep].copy()
+    ap = pd.read_csv(RAW / "address_points.csv", usecols=["ADDRESS_POINT_ID", "ADDRESS_FULL", "geometry"])
+    xy = ap["geometry"].str.extract(r"\[\[?(-?[\d.]+),\s*(-?[\d.]+)").astype(float)
+    ap["lon"], ap["lat"] = xy[0], xy[1]
+    ap["ADDRESS_POINT_ID"] = pd.to_numeric(ap["ADDRESS_POINT_ID"], errors="coerce").astype("Int64")
+    gid = pd.to_numeric(bp["GEO_ID"], errors="coerce")
+    bp["GEO_ID"] = gid.where(gid == np.floor(gid)).astype("Int64")
+    bp = bp.merge(ap[["ADDRESS_POINT_ID", "lon", "lat"]], left_on="GEO_ID", right_on="ADDRESS_POINT_ID", how="left")
+    key = (bp["STREET_NUM"].astype(str).str.strip() + " " + bp["STREET_NAME"].astype(str).str.strip().str.title() + " " +
+           bp["STREET_TYPE"].astype(str).str.strip().str.upper().map(_STREET_TYPE).fillna("") + " " +
+           bp["STREET_DIRECTION"].astype(str).str.strip().str.upper().map({"E": "E", "W": "W", "N": "N", "S": "S"}).fillna("")
+           ).str.replace(r"\s+", " ", regex=True).str.strip()
+    apk = ap.drop_duplicates("ADDRESS_FULL").set_index("ADDRESS_FULL")
+    miss = bp["lon"].isna()
+    bp.loc[miss, "lon"] = key[miss].map(apk["lon"]); bp.loc[miss, "lat"] = key[miss].map(apk["lat"])
+    rep = {"permits matching the rule": len(bp), "located": int(bp["lon"].notna().sum()),
+           "located by GEO_ID": int((~miss).sum())}
+    bp = bp[bp["lon"].notna()]
+    g = gpd.GeoDataFrame(bp.drop(columns=["lon", "lat"]), geometry=gpd.points_from_xy(bp["lon"], bp["lat"]), crs=4326)
+    return g.to_crs(UTM), rep
+
+
+def points_to_parcels(points, parcels_utm, snap_m=30):
+    """OBJECTID for each point: the parcel containing it, else the nearest parcel within `snap_m` metres."""
+    j = gpd.sjoin(points, parcels_utm[["OBJECTID", "geometry"]], predicate="within", how="left")
+    j = j[~j.index.duplicated()]
+    miss = j["OBJECTID"].isna()
+    if miss.any() and snap_m > 0:
+        n = gpd.sjoin_nearest(points[miss.values], parcels_utm[["OBJECTID", "geometry"]], max_distance=snap_m, how="left")
+        n = n[~n.index.duplicated()]
+        j.loc[n.index, "OBJECTID"] = n["OBJECTID"]
+    return j[j["OBJECTID"].notna()].assign(OBJECTID=lambda t: t["OBJECTID"].astype(int))
+
+
+def recent_construction(parcels_utm):
+    """Per parcel: recent_construction (bool), the latest qualifying permit's year and whether any is still open."""
+    pts, rep = construction_permits()
+    j = points_to_parcels(pts, parcels_utm)
+    g = j.groupby("OBJECTID").agg(recent_construction_year=("ISSUED_DATE", lambda d: d.dt.year.max()),
+                                  open_=("STATUS", lambda s: s.isin(OPEN_STATUSES).any()))
+    out = pd.DataFrame({"OBJECTID": parcels_utm["OBJECTID"].to_numpy()})
+    out = out.merge(g, left_on="OBJECTID", right_index=True, how="left")
+    out["recent_construction"] = out["open_"].notna()
+    out["recent_construction_status"] = np.where(out["open_"].isna(), None,
+                                                 np.where(out["open_"] == True, "open permit (under construction or pending)",
+                                                          "permits closed (likely built)"))
+    out["recent_construction_year"] = out["recent_construction_year"].astype("Int64")
+    rep["parcels flagged"] = int(out["recent_construction"].sum())
+    return out.drop(columns="open_"), rep
+
+
+def prior_ozsa(object_ids, start="2016-01-01", end="2022-12-31"):
+    """Information only: an OZ/SA application on the parcel itself submitted in [start, end] (latest year + status)."""
+    oz = pd.read_parquet(F.INTERIM / "ozsa_points_matched.parquet", columns=["APPLICATION#", "DATE_SUBMITTED", "STATUS", "OBJECTID"])
+    oz = oz[oz["OBJECTID"].notna() & oz["DATE_SUBMITTED"].between(start, end)].sort_values("DATE_SUBMITTED")
+    last = oz.groupby(oz["OBJECTID"].astype(int)).agg(prior_ozsa_year=("DATE_SUBMITTED", lambda d: d.dt.year.iloc[-1]),
+                                                       prior_ozsa_status=("STATUS", "last"))
+    out = pd.DataFrame({"OBJECTID": np.asarray(object_ids)}).merge(last, left_on="OBJECTID", right_index=True, how="left")
+    out["prior_ozsa_2016_2022"] = out["prior_ozsa_year"].notna()
+    out["prior_ozsa_year"] = out["prior_ozsa_year"].astype("Int64")
+    return out
+
+
+def new_footprint_since_2016(parcels_utm, min_area_m2=40, max_overlap=0.5):
+    """Information only (failed the v1.1 evidence test): the parcel holds a 2025 massing footprint >= 40 m2 whose
+    representative point is outside every 2016 footprint and that overlaps 2016 footprints by < 50%."""
+    m16 = gpd.read_file(F.MASSING_FILE[2016], engine="pyogrio", columns=["EleZ"]).to_crs(UTM)
+    m25 = gpd.read_file(F.MASSING_FILE[2025], engine="pyogrio", columns=["AVG_HEIGHT"]).to_crs(UTM)
+    m25["area"] = m25.area
+    rp = gpd.GeoDataFrame(geometry=m25.representative_point(), crs=UTM, index=m25.index)
+    inside = gpd.sjoin(rp, m16[["geometry"]], predicate="within").index.unique()
+    cand = m25[~m25.index.isin(inside) & (m25["area"] >= min_area_m2)]
+    ov = gpd.overlay(cand[["geometry"]].reset_index(), m16[["geometry"]], how="intersection", keep_geom_type=True)
+    share = (ov.assign(a=ov.area).groupby("index")["a"].sum() / cand["area"]).reindex(cand.index).fillna(0)
+    new = cand[share < max_overlap]
+    j = points_to_parcels(gpd.GeoDataFrame(geometry=new.representative_point(), crs=UTM), parcels_utm, snap_m=0)
+    return parcels_utm["OBJECTID"].isin(set(j["OBJECTID"])).to_numpy()
+
+
 # ----------------------------------------------------------------------------- residential share of labels
 RES_RE = re.compile(r"residential|dwelling|\bunits?\b|condo|apartment|townho|rental|stacked|semi-detached|"
                     r"detached|\bhomes?\b|mixed[- ]use|student|seniors|retirement|long[- ]term care|"

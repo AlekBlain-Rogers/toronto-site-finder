@@ -1,0 +1,180 @@
+{
+  "version": "v1.1-backend",
+  "model": {
+    "file": "models/final_nn.pt",
+    "architecture": "MLP 29 -> 128 -> 64 -> 1 (BatchNorm, LeakyReLU, dropout 0.3)",
+    "parameters": 12545,
+    "training": "2016 snapshot (features 31 Dec 2016, OZ/SA submitted 2017-2021), Adam 1e-3, batch 1024, BCEWithLogits pos_weight sqrt(neg/pos), early stopping on 15% of neighbourhoods",
+    "features": [
+      "lot_area_m2",
+      "lot_perimeter_m",
+      "lot_compactness",
+      "lot_frontage_m",
+      "bf_building_count",
+      "bf_coverage",
+      "bf_max_height_m",
+      "bf_mean_height_m",
+      "bf_floors",
+      "bf_far",
+      "bf_no_building",
+      "transit_dist_station_open_m",
+      "transit_dist_station_open_or_uc_m",
+      "loc_dist_union_m",
+      "con_heritage",
+      "con_trca",
+      "con_trca_share",
+      "act_ozsa_250m",
+      "act_ozsa_500m",
+      "act_demo_250m",
+      "act_demo_500m",
+      "act_newbldg_250m",
+      "act_newbldg_500m",
+      "act_net_units_500m",
+      "dem_jobs_5km",
+      "dem_nbhd_pop_growth",
+      "dem_nbhd_dwelling_growth",
+      "dem_nbhd_renter_share",
+      "dem_nbhd_dwellings_per_ha"
+    ]
+  },
+  "cv_2016_spatial": {
+    "pr_auc_mean": 0.0767,
+    "pr_auc_std": 0.016,
+    "positive_rate": 0.0044,
+    "recall_top1pct": 0.256
+  },
+  "test_2021": {
+    "pr_auc": 0.0608,
+    "roc_auc": 0.9142,
+    "p_at_100": 0.16,
+    "p_at_500": 0.152,
+    "recall_top1pct": 0.2555,
+    "pos_rate": 0.0034,
+    "app_recall_top1pct": 0.4218,
+    "pr_auc_95ci": [
+      0.0465,
+      0.0815
+    ],
+    "recall_top1pct_95ci": [
+      0.212,
+      0.3
+    ],
+    "baselines_pr_auc": {
+      "gradient_boosting": 0.0602,
+      "logistic_regression": 0.0482,
+      "rule_of_thumb": 0.033
+    },
+    "note": "evaluated once; 95% CIs from 1,000 neighbourhood bootstraps (notebook 06); label window 2022-2025"
+  },
+  "tiers": {
+    "Top 1%": {
+      "hit_rate_2021": 0.0867,
+      "lift": 25.55,
+      "share_of_2021_sites": 0.256,
+      "parcels_2025_opportunity": 3938
+    },
+    "1-5%": {
+      "hit_rate_2021": 0.0297,
+      "lift": 8.76,
+      "share_of_2021_sites": 0.351,
+      "parcels_2025_opportunity": 17690
+    },
+    "5-10%": {
+      "hit_rate_2021": 0.0099,
+      "lift": 2.93,
+      "share_of_2021_sites": 0.147,
+      "parcels_2025_opportunity": 23027
+    },
+    "10-25%": {
+      "hit_rate_2021": 0.0034,
+      "lift": 1.0,
+      "share_of_2021_sites": 0.15,
+      "parcels_2025_opportunity": 69748
+    },
+    "Rest": {
+      "hit_rate_2021": 0.0004,
+      "lift": 0.13,
+      "share_of_2021_sites": 0.098,
+      "parcels_2025_opportunity": 351229
+    }
+  },
+  "group_importance_2021": {
+    "lot": 0.0471,
+    "activity": 0.0281,
+    "built_form": 0.0094,
+    "demand": 0.0043,
+    "location": 0.0021,
+    "constraints": 0.0,
+    "transit": -0.0001
+  },
+  "leakage_findings": {
+    "zoning_features": "+19% CV PR-AUC when current zoning is added (category / allowed height / height gap): current zoning partly reflects later rezonings, so it is excluded from the model",
+    "random_vs_spatial_folds": "+31% CV PR-AUC with random instead of neighbourhood folds (0.100 vs 0.077); 494 of 1,427 applications were split across random folds",
+    "mtsa": "+2-4% CV PR-AUC from MTSA boundaries approved in 2025; excluded"
+  },
+  "calibration": "Raw outputs are not probabilities (5-15x too high); use tiers and their observed 2021 hit rates.",
+  "label_composition": "Labels are any OZ/SA application; 21.6% (2016) / 17.4% (2021) of positive applications are non-residential.",
+  "investor_view": {
+    "land_types": {
+      "private_market": "private market (residential / mixed-use / commercial zone)",
+      "institutional": "institutional / public (I, IH, IE, IS, IPW, open space, utility)",
+      "zoning_unknown": "zoning unknown, verify (outside By-law 569-2013)",
+      "residential_unknown_zone": "zoning unknown, contains a registered rental apartment building",
+      "employment": "employment land (E, EH, EL, EO)"
+    },
+    "land_type_counts": {
+      "private_market": {
+        "opportunity": 441011,
+        "top5pct": 13101,
+        "top1pct": 1940
+      },
+      "institutional": {
+        "opportunity": 303,
+        "top5pct": 192,
+        "top1pct": 34
+      },
+      "zoning_unknown": {
+        "opportunity": 18474,
+        "top5pct": 5691,
+        "top1pct": 1580
+      },
+      "residential_unknown_zone": {
+        "opportunity": 286,
+        "top5pct": 201,
+        "top1pct": 69
+      },
+      "employment": {
+        "opportunity": 5558,
+        "top5pct": 2442,
+        "top1pct": 315
+      }
+    },
+    "soft_site_rule": "private_market AND unused height (Height Overlay limit minus tallest building) >= 4 storeys (12 m) AND built FAR < 1.0; soft_site_3 uses >= 3 storeys (9 m)",
+    "shortlist_rule": "Top 5% opportunity AND soft_site AND private_market AND no displacement flag AND no recent construction AND not in the pipeline",
+    "recent_construction_rule": "building permit with work 'New Building' or type 'New Building'/'New Houses', or a shoring / foundation / structural-framing / other partial permit; not an accessory structure; not cancelled/refused/revoked; issued on or after 2016-01-01, or an active new-building permit",
+    "recent_construction_parcels": 14575,
+    "recent_construction_top1pct": 306,
+    "info_fields": {
+      "prior_ozsa_2016_2022": 3059,
+      "new_footprint_since_2016": 2722
+    },
+    "shortlist_parcels": 566,
+    "shortlist_top1pct": 111,
+    "shortlist_in_undersupplied_hotspots": 54,
+    "private_market_parcels": 441011,
+    "private_market_top1pct": 1940,
+    "soft_sites_private_market": 1541,
+    "soft_sites_3_private_market": 6961,
+    "displacement_flags": 2248
+  },
+  "neighbourhood_demand": {
+    "definition": "jobs within 5 km (2025 survey, Secondary Plan Areas only) / homes now (2021 households + net permits)",
+    "robustness": "5 km kernel homes variant: r = 0.83",
+    "quadrants": {
+      "Competitive": 44,
+      "Quiet": 44,
+      "Undersupplied hotspot": 35,
+      "Oversupplied": 35
+    }
+  }
+}

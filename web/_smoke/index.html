@@ -80,10 +80,11 @@ async function load(name) {
     d.innerHTML = Object.entries(QUAD).map(([k, c]) => `<div><span class="sw" style="background:${c}"></span>${k}</div>`).join("") +
                   `<div><span class="sw" style="background:#41ab5d"></span>shortlist parcel (${nShort})</div>`; return d; };
   legend.addTo(map);
-  const ok = errors.length === 0 && nShort === 599 && nb && nb.features.length === 158;
+  const expected = res["model_summary.json"]?.investor_view?.shortlist_parcels;   // 566 in v1.1-backend
+  const ok = errors.length === 0 && nShort === expected && nb && nb.features.length === 158;
   document.getElementById("status").innerHTML = ok
-    ? `<span class="ok">OK</span>: 158 neighbourhoods, ${nShort} shortlist parcels, ${FILES.length} files loaded`
-    : `<span class="err">CHECK</span>: ${errors.length} error(s), ${nShort} shortlist parcels`;
+    ? `<span class="ok">OK</span>: 158 neighbourhoods, ${nShort} shortlist parcels (= model_summary), ${FILES.length} files loaded, ${res["model_summary.json"].version}`
+    : `<span class="err">CHECK</span>: ${errors.length} error(s), ${nShort} shortlist parcels (expected ${expected})`;
   document.body.dataset.smoke = ok ? "ok" : "fail";
 })();
 </script>

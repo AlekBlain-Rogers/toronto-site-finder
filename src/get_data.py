@@ -18,8 +18,9 @@ ROOT = Path(__file__).resolve().parents[1]
 FILE_ID = "1qSL5J6IQi7x9HsgXtmAp4QppN09Crzje"
 DATA_LINK = f"https://drive.google.com/file/d/{FILE_ID}/view?usp=sharing"
 ZIP_NAME = "site_finder_data.zip"
-# Checksum of the zip uploaded for v1.0-backend (453,459,039 bytes)
-SHA256 = "3be40b31c80872fdb1724352cb93de26fb3507e9de832638dbc8ac9c023048a4"
+# Checksum of the zip uploaded for v1.1-backend (453,556,631 bytes)
+SHA256 = "e73a3b4c87bbb52c8d784d32a0681e3907d5f582d43b398e8c131f3dcf0b5c67"
+EXPECTED_SIZE = 453556631
 
 
 def sha256(path, chunk=1 << 20):
@@ -37,6 +38,9 @@ def get_data(root=ROOT, keep_zip=False):
     if not zpath.exists():
         print(f"Downloading {ZIP_NAME} (~0.45 GB) from Google Drive ...")
         gdown.download(id=FILE_ID, output=str(zpath), quiet=False)
+    if zpath.stat().st_size != EXPECTED_SIZE:
+        raise ValueError(f"Size mismatch for {zpath}: {zpath.stat().st_size:,} bytes (expected {EXPECTED_SIZE:,}). "
+                         "Delete the file and retry; if the Drive file was replaced, update SHA256 / EXPECTED_SIZE.")
     digest = sha256(zpath)
     if digest != SHA256:
         raise ValueError(f"Checksum mismatch for {zpath}: {digest} (expected {SHA256}). Delete the file and retry.")

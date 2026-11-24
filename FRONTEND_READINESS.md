@@ -1,23 +1,23 @@
 # Front-end readiness
 
-The backend is frozen at tag **`v1.0-backend`**. Its model, scores and `outputs/app/` exports will not change. This
+The backend is frozen at tag **`v1.1-backend`** (v1.1 added the recent-construction flag; `v1.0-backend` is kept). Its model, scores and `outputs/app/` exports will not change. This
 page lists what a front end can build on, how to regenerate it, and the decisions still open.
 
 ## What is ready
 ### Web data: `web/public/data/` (built by `python src/export_web.py`)
 | File | Records | Raw | Gzipped | Use |
 |---|---|---|---|---|
-| `top_sites_2025.geojson` | 5,292 parcels | 4.63 MB | 0.56 MB | main investor layer; `shortlist = true` on the 599 headline parcels |
-| `institutional_sites_2025.geojson` | 303 parcels | 0.27 MB | 0.03 MB | institutional partnership layer |
-| `zoning_unknown_sites_2025.geojson` | 1,000 parcels | 0.96 MB | 0.13 MB | "zoning unknown, verify" layer |
+| `top_sites_2025.geojson` | 5,285 parcels | 5.71 MB | 0.58 MB | main investor layer; `shortlist = true` on the 566 headline parcels |
+| `institutional_sites_2025.geojson` | 303 parcels | 0.33 MB | 0.03 MB | institutional partnership layer |
+| `zoning_unknown_sites_2025.geojson` | 1,000 parcels | 1.17 MB | 0.14 MB | "zoning unknown, verify" layer |
 | `neighbourhoods_2025.geojson` | 158 polygons | 0.16 MB | 0.04 MB | choropleth: demand, supply coming, quadrant, counts, renter share, income |
-| `search_index.json` | 6,595 records | 1.45 MB | 0.19 MB | address search / fly-to (id, address, neighbourhood, lat/lon, tier, percentile, shortlist, land_type) |
+| `search_index.json` | 6,588 records | 1.63 MB | 0.20 MB | address search / fly-to (id, address, neighbourhood, lat/lon, tier, percentile, shortlist, recent_construction, land_type) |
 | `neighbourhood_centroids.json` | 158 records | 0.02 MB | <0.01 MB | labels / zoom-to (id, name, lat/lon, quadrant) |
 | `model_summary.json` | 1 object | 0.01 MB | <0.01 MB | "About the model" panel: metrics, tier hit rates, rules, counts |
 | `DATA_CONTRACT.md` | — | 0.03 MB | 0.01 MB | field-by-field documentation of every file above |
 
 **Format and checks:**
-- All of it is about 1 MB gzipped, and every file is well under 2 MB gzipped.
+- All of it is about 1.0 MB gzipped, and every file is well under 2 MB gzipped.
 - All geometries are valid, WGS84 (EPSG:4326) and inside Toronto.
 - Coordinates are written at 6 decimals; the source precision is 5 decimals, about 1 m.
 
@@ -30,6 +30,7 @@ page lists what a front end can build on, how to regenerate it, and the decision
   - `shortlist` (+ `shortlist_rank`), `soft_site`, `soft_site_3`
   - `unused_height_m`, `built_far`
   - `displacement_flag`, `rental_units`
+  - v1.1: `recent_construction` (+ `_year`, `_status`), `prior_ozsa_2016_2022` (+ `prior_ozsa_year`, `prior_ozsa_status`), `new_footprint_since_2016`
   - `lot_area_m2`, `dist_station_m`, `station_status`
 - **Neighbourhoods:**
   - `id`, `name`
@@ -64,7 +65,7 @@ cd web
 python -m http.server 8000
 ```
 - Open http://localhost:8000/_smoke/.
-- The panel should say **OK: 158 neighbourhoods, 599 shortlist parcels, 8 files loaded**, with "Errors: none".
+- The panel should say **OK: 158 neighbourhoods, 566 shortlist parcels (= model_summary), 8 files loaded, v1.1-backend**, with "Errors: none".
 - `web/_smoke/` is a throwaway page that uses Leaflet from a CDN and OpenStreetMap tiles. Delete it once the real front end exists.
 
 ## Hosting notes

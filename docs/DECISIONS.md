@@ -112,15 +112,29 @@ the pipeline uses them. Dates are when a decision was fixed. Results quoted here
 - **Soft site:**
   - Headline rule: private market, **≥ 4 storeys (12 m)** of unused Height-Overlay height, and built FAR < 1.0.
   - `soft_site_3` (≥ 3 storeys) is secondary, because 75% of those parcels are house lots with a 10 m limit.
-- **Buildable shortlist** (headline investor list): Top 5% opportunity AND soft site AND private market AND no displacement flag AND not in the pipeline. It has 599 parcels.
+- **Buildable shortlist** (headline investor list): Top 5% opportunity AND soft site AND private market AND no displacement flag AND no recent construction AND not in the pipeline. It has 566 parcels (v1.1).
 - **Displacement flag:** a Top 5% opportunity parcel that holds a registered rental apartment building. Buildings come from the Apartment Building Registration, located through the RentSafeTO evaluations (`RSN`). The flag is kept visible in every investor output.
 - **Unknown zones stay "unknown"** rather than being guessed. Rental-building parcels stay in the lists, flagged.
+
+**v1.1 change (2026-11-24): recent construction.**
+- **Why:** the 3D Massing heights are mostly 2015 LiDAR. Sites built or under construction since then can therefore look like vacant soft sites; 1 Bloor St W, a supertall under construction, was on the v1.0 shortlist.
+- **Rule:** `recent_construction` = building permits show new construction since 2016: a new-building permit (work "New Building" or type "New Building"/"New Houses") or a shoring / foundation / structural-framing / other partial permit; not an accessory structure (garage, shed, deck, pool, sign, …); not cancelled, refused or revoked; issued on or after 1 January 2016, or a new-building permit still in the active file. Permits are located by their Address Point (`GEO_ID`), falling back to the street address, then to the parcel containing the point or the nearest within 30 m.
+- **Effect:**
+  - 14,575 parcels are flagged (306 of the Top 1% opportunity parcels).
+  - The flag removes 33 parcels from the shortlist (599 → 566): 26 with open permits, 7 closed (likely built).
+  - It is shown on every site layer.
+- **Information-only fields** (never removal rules):
+  - `prior_ozsa_2016_2022`, with the year and status of the latest application: an OZ/SA application on the parcel itself, submitted 2016–2022. An application is not evidence of construction; e.g. 3850 Sheppard Ave E has closed 2017/2019 rezonings and is not redeveloped.
+  - `new_footprint_since_2016`: the 2025 massing has a footprint ≥ 40 m² with no matching 2016 footprint. It was tested and **failed** the evidence check.
+    - 0 of 10 examples looked newly built: all had 2015-LiDAR heights, so they are re-traced outlines of existing buildings.
+    - It would have added only 1 shortlist parcel beyond the permit rule.
+- **Not changed:** the model, the scores and every other field. The v1.0 numbers in this document are kept where they describe v1.0.
 
 **History of earlier rules (superseded on 2026-11-24):**
 - The first investor view used a 3-storey soft-site rule and a single `institutional_public` type that included non-569 land.
 - Both were replaced by the rules above when the backend was frozen at `v1.0-backend`.
 
-## 8. Front-end exports (frozen at `v1.0-backend`)
+## 8. Front-end exports (frozen at `v1.1-backend`; first frozen at `v1.0-backend`)
 - **Folder:** `outputs/app/`, documented field by field in `outputs/app/DATA_CONTRACT.md` (regenerate with `python src/data_contract.py`).
 - **Files:**
   - `top_sites_2025.geojson`: top 5,000 private-market parcels plus every shortlist parcel

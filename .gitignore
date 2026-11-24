@@ -1,6 +1,6 @@
 # Data (raw downloads are large and come from Toronto Open Data; see README / reports)
-data/
-Data/
+/data/
+/Data/
 
 # Virtual environment
 .venv/

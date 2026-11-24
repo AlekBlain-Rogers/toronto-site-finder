@@ -91,6 +91,7 @@ def build():
             p = f["properties"]; lat, lon = rep_point(f["geometry"])
             idx.append({"id": p["id"], "address": p["address"], "neighbourhood": p["neighbourhood"], "lat": lat, "lon": lon,
                         "tier": p["tier"], "percentile": p["percentile"], "shortlist": bool(p["shortlist"]),
+                        "recent_construction": bool(p["recent_construction"]),
                         "land_type": p["land_type"], "file": name.replace(".geojson", "")})
     idx.sort(key=lambda r: r["percentile"])
     assert len({r["id"] for r in idx}) == len(idx), "a parcel appears in two site files"
@@ -150,6 +151,7 @@ One record per exported site, from all three site files ({n_idx:,} records), sor
 | `tier` | string | `Top 1%`, `1-5%`, `5-10%`, `10-25%`, `Rest`. |
 | `percentile` | number | Model percentile (lower = better). |
 | `shortlist` | boolean | In the buildable shortlist. |
+| `recent_construction` | boolean | Recently built / under construction (v1.1); never on the shortlist. |
 | `land_type` | string | `private_market`, `institutional`, `zoning_unknown`, `residential_unknown_zone`. |
 | `file` | string | Which layer holds the full record: `top_sites_2025`, `institutional_sites_2025` or `zoning_unknown_sites_2025`. |
 

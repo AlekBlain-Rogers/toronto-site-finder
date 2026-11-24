@@ -25,7 +25,7 @@ MGSC 673 (Deep Learning), individual project. The submission notebook is **[`not
 - **Validation design matters:** current zoning would inflate validation PR-AUC by 19% and random folds by 31%; both are avoided.
 - **Tiers:** Top 1% of parcels has a 2021 hit rate of 8.7% (26× the base rate); 1–5% has 3.0%.
 - **2025 forecast:** 3,938 Top 1% opportunity parcels, of which 1,940 are private-market land.
-- **Buildable shortlist** (Top 5%, private market, ≥ 4 storeys of unused height, FAR < 1, no rental building, not in the pipeline): **599 parcels**, 57 of them in the 35 "Undersupplied hotspot" neighbourhoods.
+- **Buildable shortlist** (Top 5%, private market, ≥ 4 storeys of unused height, FAR < 1, no rental building, no construction since 2016 in building permits, not in the pipeline): **566 parcels** (backend v1.1), 54 of them in the 35 "Undersupplied hotspot" neighbourhoods.
 - **Displacement flag:** 2,248 Top 5% parcels hold rental apartment buildings (about 245,000 units).
 
 ## Reproduce
@@ -77,7 +77,7 @@ models/            final_nn.pt (weights + fitted preprocessing; not in git, in t
 notebooks/         site_finder.ipynb (submission) + working notebooks 01-07
 src/               download, stations, universe, features, build_features, prepare, model, use, figures, package_data, data_contract
 outputs/figures/   static figures (final_* = submission notebook)
-outputs/app/       web-map exports (frozen v1.0-backend; see outputs/app/DATA_CONTRACT.md)
+outputs/app/       web-map exports (frozen v1.1-backend; see outputs/app/DATA_CONTRACT.md)
 outputs/runs/      learning curves of every logged NN run
 reports/           DATA_INVENTORY.md, FEATURES.md, experiments.csv, experiments_folds.csv, report_facts.md
 docs/              DECISIONS.md: every design decision (data, universe, labels, leakage rules, model, outputs)

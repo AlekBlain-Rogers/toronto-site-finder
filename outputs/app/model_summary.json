@@ -1,5 +1,5 @@
 {
-  "version": "v1.0-backend",
+  "version": "v1.1-backend",
   "model": {
     "file": "models/final_nn.pt",
     "architecture": "MLP 29 -> 128 -> 64 -> 1 (BatchNorm, LeakyReLU, dropout 0.3)",
@@ -150,10 +150,17 @@
       }
     },
     "soft_site_rule": "private_market AND unused height (Height Overlay limit minus tallest building) >= 4 storeys (12 m) AND built FAR < 1.0; soft_site_3 uses >= 3 storeys (9 m)",
-    "shortlist_rule": "Top 5% opportunity AND soft_site AND private_market AND no displacement flag AND not in the pipeline",
-    "shortlist_parcels": 599,
-    "shortlist_top1pct": 125,
-    "shortlist_in_undersupplied_hotspots": 57,
+    "shortlist_rule": "Top 5% opportunity AND soft_site AND private_market AND no displacement flag AND no recent construction AND not in the pipeline",
+    "recent_construction_rule": "building permit with work 'New Building' or type 'New Building'/'New Houses', or a shoring / foundation / structural-framing / other partial permit; not an accessory structure; not cancelled/refused/revoked; issued on or after 2016-01-01, or an active new-building permit",
+    "recent_construction_parcels": 14575,
+    "recent_construction_top1pct": 306,
+    "info_fields": {
+      "prior_ozsa_2016_2022": 3059,
+      "new_footprint_since_2016": 2722
+    },
+    "shortlist_parcels": 566,
+    "shortlist_top1pct": 111,
+    "shortlist_in_undersupplied_hotspots": 54,
     "private_market_parcels": 441011,
     "private_market_top1pct": 1940,
     "soft_sites_private_market": 1541,
