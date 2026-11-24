@@ -1,11 +1,15 @@
-"""Download the two datasets that come from ArcGIS REST APIs rather than file downloads.
+"""Download every raw dataset from its official source into data/raw/ (existing files are skipped).
 
-    a) Major Transit Station Areas (MTSA) - City of Toronto GIS server, ~120 polygons.
-    b) TRCA Regulation Limit 2025 - Toronto and Region Conservation Authority.
+    a) Major Transit Station Areas (MTSA) - City of Toronto GIS server (ArcGIS REST), ~120 polygons.
+    b) TRCA Regulation Limit 2025 - Toronto and Region Conservation Authority (ArcGIS REST).
        Credit: contains information licensed under the TRCA Open Data Licence v1.0.
+    c) City of Toronto Open Data (CKAN API): see OPEN_DATA below. Open Government Licence - Toronto.
+    d) GO Train stations - Ontario Data Catalogue. Open Government Licence - Ontario.
+    e) Toronto Employment Survey tables: published on toronto.ca only (no API) -> MANUAL list, printed.
 
-Run from the project root:  python src/download.py
-Both files are saved as GeoJSON (WGS84 / EPSG:4326) in data/raw/.
+Run from the project root:  python src/download.py      (about 3 GB; 10-30 min depending on connection)
+Live datasets (Development Applications / Pipeline, permits, apartment registry) are updated by the City;
+a new download can differ slightly from the copies used for the submitted results (downloaded Nov 2026).
 """
 from pathlib import Path
 import json
@@ -81,6 +85,19 @@ CKAN = "https://ckan0.cf.opendata.inter.prod-toronto.ca/api/3/action/"
 
 # (package name, exact resource name, local file name). Chosen and confirmed 2026-11-22.
 OPEN_DATA = [
+    # (CKAN package, resource name, file name in data/raw)  - zip files are extracted next to the zip
+    ("property-boundaries", "Property Boundaries (wgs84) - geojson", "Property Boundaries (wgs84) - geojson.zip"),
+    ("development-applications", "Development Applications.csv", "Development Applications (1).csv"),
+    ("development-pipeline", "Development Pipeline.csv", "Development Pipeline.csv"),
+    ("3d-massing", "3DMassingShapefile_2016_WGS84.zip", "3DMassingShapefile_2016_WGS84.zip"),
+    ("3d-massing", "3DMassingShapefile_2019_WGS84.zip", "3DMassingShapefile_2019_WGS84.zip"),
+    ("3d-massing", "3DMassingShapefile_2025_WGS84.zip", "3DMassingShapefile_2025_WGS84.zip"),
+    ("heritage-register", "Heritage Register Data", "Heritage Register Data.zip"),
+    ("zoning-by-law", "Zoning Area - 4326.geojson", "Zoning Area - 4326.geojson"),
+    ("zoning-by-law", "Zoning Height Overlay - 4326.geojson", "Zoning Height Overlay - 4326.geojson"),
+    ("neighbourhood-profiles", "neighbourhood-profiles-2011-140-model.csv", "neighbourhood-profiles-2011-140-model.csv"),
+    ("neighbourhood-profiles", "neighbourhood-profiles-2016-140-model.csv", "neighbourhood-profiles-2016-140-model.csv"),
+    ("neighbourhood-profiles", "neighbourhood-profiles-2021-158-model", "neighbourhood-profiles-2021-158-model.xlsx"),
     ("neighbourhoods", "Neighbourhoods - 4326.geojson", "neighbourhoods_158.geojson"),
     ("neighbourhoods", "Neighbourhoods - historical 140 - 4326.geojson", "neighbourhoods_140.geojson"),
     ("secondary-plans", "Secondary Plans Data - 4326.geojson", "secondary_plans_current.geojson"),
@@ -109,6 +126,14 @@ OPEN_DATA = [
      "apartment_building_evaluations_pre2023.csv"),
 ]
 GO_STATIONS_URL = "https://files.ontario.ca/opendata/go_train_stations_xslttransf.zip"
+
+# No API: download by hand from the Toronto Employment Survey page and save under these names.
+EMPLOYMENT_SURVEY_PAGE = ("https://www.toronto.ca/city-government/data-research-maps/research-reports/"
+                          "planning-development/toronto-employment-survey/")
+MANUAL = [
+    ("Toronto employment survey summary tables 2016.zip", "2016 summary tables (zip; unzip next to it)"),
+    ("Toronto employment survey summary tables 2025.xlsx", "2025 summary tables (Excel)"),
+]
 
 
 def _stream(url, path):
@@ -153,7 +178,8 @@ def download_open_data(skip_existing=True):
     RAW_DIR.mkdir(parents=True, exist_ok=True)
     for package, resource, filename in OPEN_DATA:
         path = RAW_DIR / filename
-        if skip_existing and path.exists():
+        extracted = path.with_suffix("") if path.suffix == ".zip" else None
+        if skip_existing and (path.exists() or (extracted is not None and extracted.is_dir())):
             print(f"{filename}: already present, skipped")
             continue
         print(f"{package} / {resource or 'first CSV'}")
@@ -169,7 +195,17 @@ def download_open_data(skip_existing=True):
         _unzip(path)
 
 
+def print_manual():
+    """Files that must be downloaded by hand (no API)."""
+    print()
+    print(f"Manual downloads from {EMPLOYMENT_SURVEY_PAGE}:")
+    for name, what in MANUAL:
+        status = "present" if (RAW_DIR / name).exists() or (RAW_DIR / name).with_suffix("").is_dir() else "MISSING"
+        print(f"  [{status}] data/raw/{name}  <- {what}")
+
+
 if __name__ == "__main__":
     download_mtsa()
     download_trca()
     download_open_data()
+    print_manual()
