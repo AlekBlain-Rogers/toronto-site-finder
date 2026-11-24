@@ -22,3 +22,6 @@ Thumbs.db
 
 # Packaged data link (built by src/package_data.py, shared on Google Drive)
 site_finder_data.zip
+
+# Local assistant notes (kept out of the repository; project decisions live in docs/DECISIONS.md)
+CLAUDE.md

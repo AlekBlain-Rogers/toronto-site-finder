@@ -60,6 +60,8 @@ MGSC 673 (Deep Learning), individual project. The submission notebook is **[`not
 
 `python src/prepare.py` rebuilds all derived data. A full rebuild from raw reproduces the committed feature files exactly.
 
+Design decisions and the leakage rules are documented in [`docs/DECISIONS.md`](docs/DECISIONS.md).
+
 ## Folder structure
 ```
 data/raw/          downloaded source data (never modified; not in git)
@@ -72,6 +74,7 @@ outputs/figures/   static figures (final_* = submission notebook)
 outputs/app/       web-map exports (frozen v1.0-backend; see outputs/app/DATA_CONTRACT.md)
 outputs/runs/      learning curves of every logged NN run
 reports/           DATA_INVENTORY.md, FEATURES.md, experiments.csv, experiments_folds.csv, report_facts.md
+docs/              DECISIONS.md: every design decision (data, universe, labels, leakage rules, model, outputs)
 ```
 
 ## Data sources and licences

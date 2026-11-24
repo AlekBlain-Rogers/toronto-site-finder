@@ -150,7 +150,7 @@ The outline `.docx` itself is not in the project folder (a PDF copy was provided
 
 ## 4. Update 2026-11-22 — downloads, stations, universe, labels
 
-Decisions are recorded in `CLAUDE.md`. Downloads come from `src/download.py`, stations from `src/stations.py`, and the universe and labels from `notebooks/02_universe_and_labels.ipynb`.
+Decisions are recorded in `docs/DECISIONS.md`. Downloads come from `src/download.py`, stations from `src/stations.py`, and the universe and labels from `notebooks/02_universe_and_labels.ipynb`.
 
 ### New downloads
 - **Committee of Adjustment:** 34,342 rows (MV 31,551 · CO 2,791). These have **addresses only**, so geocoding through Address Points will be needed.
@@ -222,7 +222,7 @@ Decisions are recorded in `CLAUDE.md`. Downloads come from `src/download.py`, st
   - This is partly the current-boundaries problem: townhouse projects subdivide a site into small new lots that carry the application's addresses (spot check: 26 Case Ootes Dr).
 
 ## 5. Open questions (as of 2026-11-22)
-*Questions 1–7 from the first inventory were all settled by the student's decisions; see `CLAUDE.md`.*
+*Questions 1–7 from the first inventory were all settled by the student's decisions; see `docs/DECISIONS.md`.*
 
 1. **Station opening years: please confirm.**
 
