@@ -111,5 +111,27 @@
     "mtsa": "+2-4% CV PR-AUC from MTSA boundaries approved in 2025; excluded"
   },
   "calibration": "Raw outputs are not probabilities (5-15x too high); use tiers and their observed 2021 hit rates.",
-  "label_composition": "Labels are any OZ/SA application; see notebook 07 section 1 for the non-residential share."
+  "label_composition": "Labels are any OZ/SA application; see notebook 07 section 1 for the non-residential share.",
+  "investor_view": {
+    "land_type_rule": "private_market = residential/RA/CR/CRE/CL zones; institutional_public = institutional zones + parcels outside By-law 569-2013; employment = E zones (excluded from both lists)",
+    "soft_site_rule": "private_market AND >= 3 storeys (9 m) unused height (Height Overlay minus tallest building) AND built FAR < 1.0; soft_site_midrise uses >= 4 storeys",
+    "main_list_parcels": 441011,
+    "main_list_top1pct": 1940,
+    "soft_sites_main_list": 6961,
+    "soft_sites_top1pct": 180,
+    "soft_sites_midrise_main_list": 1541,
+    "displacement_flags_main_list": 2029,
+    "institutional_list_parcels": 19063,
+    "institutional_top1pct": 1683
+  },
+  "neighbourhood_demand": {
+    "definition": "jobs within 5 km (2025 survey, Secondary Plan Areas only) / homes now (2021 households + net permits)",
+    "robustness": "5 km kernel homes variant: r = 0.83",
+    "quadrants": {
+      "Competitive": 44,
+      "Quiet": 44,
+      "Undersupplied hotspot": 35,
+      "Oversupplied": 35
+    }
+  }
 }

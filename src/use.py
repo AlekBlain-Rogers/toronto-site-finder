@@ -84,6 +84,43 @@ def zone_use(cat):
 
 IN_PROGRESS = {"Active", "Under Review", "Built"}
 
+# ----------------------------------------------------------------------------- investor view (outputs only)
+PRIVATE_MARKET_ZONES = {"residential", "residential_apartment", "commercial_residential",
+                        "commercial_res_employment", "commercial_local"}
+INSTITUTIONAL_PUBLIC_ZONES = {"institutional", "open_space", "utility_transportation", "not_in_bylaw"}
+
+
+def land_type(cat):
+    """Who could realistically buy the parcel, from CURRENT zoning (valid at forecast time).
+    private_market       residential (R*, RA), mixed-use (CR, CRE), local commercial (CL)
+    institutional_public institutional (I, IH, IE, IS, IPW), open space, utility, and parcels outside
+                         By-law 569-2013 (former by-laws: largely institutional / public / waterfront land)
+    employment           E, EH, EL, EO: private, but residential is not permitted without a conversion
+    """
+    cat = pd.Series(cat)
+    return pd.Series(np.select([cat.isin(PRIVATE_MARKET_ZONES), cat.isin(INSTITUTIONAL_PUBLIC_ZONES)],
+                               ["private_market", "institutional_public"], "employment"), index=cat.index)
+
+
+STOREY_M = F.FLOOR_HEIGHT_M          # 3 m per storey, as for bf_floors
+
+
+def unused_capacity(f, min_storeys=3, max_far=1.0, midrise_storeys=4):
+    """Investor-view fields (NOT model inputs):
+    unused_height_m   zoning height limit (Height Overlay) minus the tallest existing building
+    built_far         current floor-area ratio (bf_far)
+    soft_site         private_market AND unused height >= 3 storeys AND built FAR < 1.0
+    soft_site_midrise stricter variant: >= 4 storeys (12 m) of unused height
+    Parcels without a mapped height limit (most RA, all non-569 parcels) get NaN and are never soft sites."""
+    out = pd.DataFrame(index=f.index)
+    out["unused_height_m"] = f["zoning_allowed_height_m"] - f["bf_max_height_m"]
+    out["built_far"] = f["bf_far"]
+    pm = land_type(f["zoning_category"]).to_numpy() == "private_market"
+    low = out["built_far"] < max_far
+    out["soft_site"] = (pm & low & (out["unused_height_m"] >= min_storeys * STOREY_M)).astype("int8")
+    out["soft_site_midrise"] = (pm & low & (out["unused_height_m"] >= midrise_storeys * STOREY_M)).astype("int8")
+    return out
+
 
 # ----------------------------------------------------------------------------- residential share of labels
 RES_RE = re.compile(r"residential|dwelling|\bunits?\b|condo|apartment|townho|rental|stacked|semi-detached|"
