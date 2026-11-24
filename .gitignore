@@ -25,3 +25,11 @@ site_finder_data.zip
 
 # Local assistant notes (kept out of the repository; project decisions live in docs/DECISIONS.md)
 CLAUDE.md
+
+# Front end (Vite + React)
+web/node_modules/
+web/dist/
+web/test-results/
+web/*.tsbuildinfo
+# Lighthouse raw JSON (large; the HTML reports and SUMMARY.md are committed)
+outputs/figures/ui/lighthouse/*.json

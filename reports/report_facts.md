@@ -359,6 +359,14 @@ Facts, numbers, tables and figure paths, organised by report section. Every numb
   - `outputs/figures/final_demand_quadrant.png`
   - `outputs/figures/final_shortlist.png`
   - `outputs/figures/07_shortlist.png`
+- **Interactive Opportunity Map (`web/`, notebook section 8.6):**
+  - Static web app (Vite + React + TypeScript, MapLibre GL, CARTO Dark Matter basemap) that shows the 2025 forecast on a 2D / 3D map for investors, planners and residents.
+  - Uses only the frozen exports: `outputs/app/` copied unchanged to `web/public/data/` by `src/export_web.py` (≈ 1 MB gzipped). No model runs in the browser.
+  - Features: presets (buildable shortlist 566, all top sites 5,285, near transit, undersupplied neighbourhoods, planner view), sortable site list, demand-vs-supply neighbourhood chart, displacement layer, site card (tier + 2021 hit rate, three IG reasons, warnings), About panel with the test results, shareable links.
+  - Checks: axe-core 0 accessibility violations (laptop + phone); Lighthouse desktop 100 / 100 / 100 / 100, mobile 69 / 100 / 100 / 100 (Performance / Accessibility / Best Practices / SEO).
+  - Known limitation: mobile Performance 69 under Lighthouse's simulated slow phone (WebGL map + ~1 MB of data); accepted.
+  - Run locally: `cd web && npm install && npm run dev` → http://localhost:5173/toronto-site-finder/
+  - Screenshots: `outputs/figures/ui/phase3_laptop_site_3d.png` (laptop, 3D view, site card), `outputs/figures/ui/phase3_phone_site.png` (phone, site card); full set in `outputs/figures/ui/phase3_*.png`.
 
 ## 6. Limitations
 1. **Current parcels:** no historical parcel fabric or creation date; checked in every Property Boundaries version, whose fields are OBJECTID, F_TYPE, PARCELID, FEATURE_TYPE and STATEDAREA. Lot features carry the most weight (−39% CV, −36% test, 77% permutation).

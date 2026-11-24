@@ -1,0 +1,62 @@
+[
+ {
+  "device": "laptop",
+  "state": "default",
+  "violations": []
+ },
+ {
+  "device": "laptop",
+  "state": "list",
+  "violations": []
+ },
+ {
+  "device": "laptop",
+  "state": "site card",
+  "violations": []
+ },
+ {
+  "device": "laptop",
+  "state": "chart",
+  "violations": []
+ },
+ {
+  "device": "laptop",
+  "state": "about",
+  "violations": []
+ },
+ {
+  "device": "laptop",
+  "state": "tips",
+  "violations": []
+ },
+ {
+  "device": "phone",
+  "state": "default",
+  "violations": []
+ },
+ {
+  "device": "phone",
+  "state": "list",
+  "violations": []
+ },
+ {
+  "device": "phone",
+  "state": "site card",
+  "violations": []
+ },
+ {
+  "device": "phone",
+  "state": "chart",
+  "violations": []
+ },
+ {
+  "device": "phone",
+  "state": "about",
+  "violations": []
+ },
+ {
+  "device": "phone",
+  "state": "tips",
+  "violations": []
+ }
+]

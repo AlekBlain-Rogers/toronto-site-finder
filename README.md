@@ -28,6 +28,50 @@ MGSC 673 (Deep Learning), individual project. The submission notebook is **[`not
 - **Buildable shortlist** (Top 5%, private market, ≥ 4 storeys of unused height, FAR < 1, no rental building, no construction since 2016 in building permits, not in the pipeline): **566 parcels** (backend v1.1), 54 of them in the 35 "Undersupplied hotspot" neighbourhoods.
 - **Displacement flag:** 2,248 Top 5% parcels hold rental apartment buildings (about 245,000 units).
 
+## Opportunity Map (web front end)
+An interactive map of the 2025 forecast for investors, planners and residents, in [`web/`](web/).
+
+| Laptop: site list linked to the map | Phone: list tab | Tablet: displacement layer |
+|---|---|---|
+| ![Laptop list](outputs/figures/ui/phase3_laptop_list.png) | ![Phone list](outputs/figures/ui/phase3_phone_list.png) | ![Tablet displacement](outputs/figures/ui/phase3_tablet_displacement.png) |
+
+- **Map:** 2D points or 3D towers coloured by rank among Toronto properties; presets (buildable shortlist, near transit, undersupplied neighbourhoods, planner view) and custom filters.
+- **Site list** (sortable) and **neighbourhood chart** (housing demand vs supply coming, four quadrants), both linked with the map.
+- **Site card:** tier with its observed 2021 hit rate, the three main reasons, key numbers and warnings (displacement risk, recent construction, prior application, zoning to verify).
+- **Displacement layer** marking top-ranked parcels that hold rental apartment buildings.
+- **About panel** with the test results and limitations; every view is a shareable link. Works on phone, tablet and laptop; axe-core finds no accessibility violations.
+
+**Run locally** (Node.js 20+):
+```
+cd web
+npm install
+npm run dev      # open http://localhost:5173/toronto-site-finder/
+```
+More commands and checks are in [`web/README.md`](web/README.md).
+
+## Deploying the Opportunity Map
+The site is ready to publish but not deployed: the repository is private, and GitHub Pages on a free account only serves public repositories. The workflow [`.github/workflows/pages.yml`](.github/workflows/pages.yml) runs `npm ci && npm run build` in `web/` (base path `/toronto-site-finder/`, set in `web/vite.config.ts`) and publishes `web/dist`. It only runs when started by hand.
+
+**Step 1: choose one option.**
+- **A. Make the repository public.** Settings → General → Danger Zone → *Change repository visibility* → *Make public*. The code, notebooks and full git history become visible; data stay on Google Drive. Check the course rules on sharing project code first.
+- **B. Keep it private with GitHub Pro**, free through the GitHub Student Developer Pack (https://education.github.com/pack). Once Pro is active on the account, Pages can publish from a private repository. The published *site* is still public; only the repository stays private.
+
+**Step 2: turn on Pages.**
+1. Settings → Pages → *Build and deployment* → Source: **GitHub Actions**.
+2. Actions → **Deploy front end to Pages** → *Run workflow* → branch `main` → *Run workflow*.
+3. Wait for the `build` and `deploy` jobs to turn green (about 2 minutes). The `deploy` job prints the site URL.
+
+**Step 3: check the live site** at **https://alekblain-rogers.github.io/toronto-site-finder/**
+- The map loads and the Filters panel says **566 of 5,285 sites match**.
+- https://alekblain-rogers.github.io/toronto-site-finder/data/model_summary.json returns JSON.
+- About opens, a site card opens, and *Share* copies a link that reopens the same view.
+- The browser console (F12) shows no errors, on a laptop and on a phone.
+- The link preview (title, description, image) shows when the URL is pasted into a chat app or an Open Graph checker.
+
+**Optional, later:**
+- To redeploy automatically on every push, add `push: { branches: [main], paths: ["web/**"] }` under `on:` in the workflow.
+- The base path and the preview URLs assume the repository name `toronto-site-finder`. If you rename it, update `base` in `web/vite.config.ts` and the `og:` / `twitter:` / canonical URLs in `web/index.html`.
+
 ## Reproduce
 1. **Environment.** Python 3.11 on Windows/macOS/Linux, CPU only.
    ```
@@ -76,10 +120,11 @@ data/processed/    features_{2016,2021,2025}.parquet, scores_{2021,2025}.parquet
 models/            final_nn.pt (weights + fitted preprocessing; not in git, in the data zip)
 notebooks/         site_finder.ipynb (submission) + working notebooks 01-07
 src/               download, stations, universe, features, build_features, prepare, model, use, figures, package_data, data_contract
-outputs/figures/   static figures (final_* = submission notebook)
+outputs/figures/   static figures (final_* = submission notebook; ui/ = front-end screenshots and test reports)
 outputs/app/       web-map exports (frozen v1.1-backend; see outputs/app/DATA_CONTRACT.md)
 outputs/runs/      learning curves of every logged NN run
 reports/           DATA_INVENTORY.md, FEATURES.md, experiments.csv, experiments_folds.csv, report_facts.md
+web/               Opportunity Map front end (Vite + React + MapLibre)
 docs/              DECISIONS.md: every design decision (data, universe, labels, leakage rules, model, outputs)
 ```
 

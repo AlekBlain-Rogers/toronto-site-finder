@@ -1,0 +1,49 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer components {
+  /* Glassy translucent panel: dark enough behind text for WCAG AA on any map background */
+  .glass {
+    background: rgba(10, 15, 28, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
+    backdrop-filter: blur(14px) saturate(140%);
+  }
+}
+
+html, body, #root { height: 100%; }
+body { -webkit-font-smoothing: antialiased; }
+
+/* MapLibre controls in the night theme */
+.maplibregl-ctrl-group { background: rgba(10, 15, 28, 0.85) !important; border: 1px solid rgba(255,255,255,0.1); }
+.maplibregl-ctrl-group button + button { border-top-color: rgba(255,255,255,0.1) !important; }
+.maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(1) brightness(1.4); }
+.maplibregl-ctrl-attrib { background: rgba(10, 15, 28, 0.75) !important; color: #cbd5e1; }
+.maplibregl-ctrl-attrib, .maplibregl-ctrl-attrib-inner { color: #cbd5e1 !important; }
+.maplibregl-ctrl-attrib a { color: #e2e8f0 !important; }
+.maplibregl-ctrl-attrib-button { filter: invert(1); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center rounded-xl border border-white/15 bg-white/5 px-2 py-2 text-center text-xs font-medium text-slate-50 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-glow-teal;
+  }
+}
+
+/* Phones / tablets: keep the map controls and the attribution above the bottom sheet's peek height */
+@media (max-width: 1023px) {
+  .maplibregl-ctrl-bottom-right { bottom: 124px !important; }
+}
+
+/* link-preview capture mode: no map controls */
+.capture .maplibregl-ctrl-top-right, .capture .maplibregl-ctrl-bottom-right { display: none; }
+
+/* larger map controls on phones and tablets (target size >= 36 px) */
+@media (max-width: 1023px), (pointer: coarse) {
+  .maplibregl-ctrl-group button { width: 38px !important; height: 38px !important; }
+}

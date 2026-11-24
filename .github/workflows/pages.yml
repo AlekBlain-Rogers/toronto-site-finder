@@ -1,0 +1,49 @@
+# Deploy the front end (web/) to GitHub Pages.
+# DISABLED for now: the repository is private, and GitHub Pages on a free account needs a public repo.
+# It only runs when started by hand (Actions -> "Deploy front end to Pages" -> Run workflow).
+# To enable automatic deploys later: make the repo public (or use Pro/Education), set
+# Settings -> Pages -> Source = "GitHub Actions", and add a `push: branches: [main]` trigger below.
+# Step-by-step instructions: README.md, section "Deploying the Opportunity Map".
+# The base path (/toronto-site-finder/) is set in web/vite.config.ts; the job publishes web/dist.
+name: Deploy front end to Pages
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
