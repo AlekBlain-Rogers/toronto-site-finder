@@ -225,7 +225,7 @@ def load_permits():
     (earliest revision) so that revisions don't double-count units or permits.
     """
     cols = ["PERMIT_NUM", "REVISION_NUM", "PERMIT_TYPE", "WORK", "GEO_ID", "APPLICATION_DATE",
-            "DWELLING_UNITS_CREATED", "DWELLING_UNITS_LOST"]
+            "ISSUED_DATE", "DWELLING_UNITS_CREATED", "DWELLING_UNITS_LOST"]
     files = ["building_permits_cleared_2000_2016.csv", "building_permits_cleared_2017_plus.csv",
              "building_permits_active.csv"]
     bp = pd.concat([pd.read_csv(RAW / f, usecols=cols, low_memory=False) for f in files])
@@ -372,13 +372,13 @@ def employment_areas(year):
     return gpd.GeoDataFrame(areas, crs=UTM).reset_index(drop=True)
 
 
-def jobs_grid(areas):
-    """Spread each area's jobs evenly over a 250 m grid of points inside it."""
+def jobs_grid(areas, step=None):
+    """Spread each area's jobs evenly over a 250 m grid (or `step` m) of points inside it."""
+    step = step or JOBS_GRID_M
     rows = []
     for _, a in areas.iterrows():
         xmin, ymin, xmax, ymax = a.geometry.bounds
-        gx, gy = np.meshgrid(np.arange(xmin, xmax + JOBS_GRID_M, JOBS_GRID_M),
-                             np.arange(ymin, ymax + JOBS_GRID_M, JOBS_GRID_M))
+        gx, gy = np.meshgrid(np.arange(xmin, xmax + step, step), np.arange(ymin, ymax + step, step))
         cand = np.column_stack([gx.ravel(), gy.ravel()])
         ins = shapely.contains_xy(a.geometry, cand[:, 0], cand[:, 1])
         xy = cand[ins] if ins.any() else np.array([[a.geometry.representative_point().x,
@@ -390,7 +390,13 @@ def jobs_grid(areas):
 def jobs_within_5km(parcels, year):
     """Sum of jobs * exp(-d / 2 km) over job points within 5 km of the parcel."""
     grid = jobs_grid(employment_areas(year))
-    pts = rep_points(parcels)
+    out = kernel_sum(rep_points(parcels), grid)
+    return pd.Series(out, index=parcels.index, name="dem_jobs_5km")
+
+
+def kernel_sum(pts, grid):
+    """For each point: sum of grid weight * exp(-d / 2 km) over grid points within 5 km.
+    `grid` = array of (x, y, weight), e.g. from jobs_grid(); also used for homes in notebook 07."""
     tree = cKDTree(grid[:, :2])
     out = np.zeros(len(pts))
     for s in range(0, len(pts), 50_000):          # chunks keep memory small
@@ -402,7 +408,7 @@ def jobs_within_5km(parcels, year):
         d = np.hypot(chunk[ev, 0] - grid[gi, 0], chunk[ev, 1] - grid[gi, 1])
         out[s:s + len(chunk)] = np.bincount(ev, weights=grid[gi, 2] * np.exp(-d / JOBS_DECAY_M),
                                             minlength=len(chunk))
-    return pd.Series(out, index=parcels.index, name="dem_jobs_5km")
+    return out
 
 
 def _profile_2016():

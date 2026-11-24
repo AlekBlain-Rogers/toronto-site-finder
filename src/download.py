@@ -98,6 +98,15 @@ OPEN_DATA = [
     # Older subway shapefile: only used for the Line 3 Scarborough RT stations, which closed in
     # 2023 and are therefore missing from the current GTFS feed.
     ("ttc-subway-shapefiles", "ttc-subway-shapefile-wgs84", "ttc_subway_shapefile.zip"),
+    # Rental apartment buildings (3+ storeys, 10+ units) for the displacement flag (notebook 07).
+    # The registration table has no coordinates; the RentSafeTO evaluations (same RSN building id)
+    # carry latitude / longitude, so they are used to locate the registered buildings.
+    ("apartment-building-registration", "Apartment Building Registration Data.csv",
+     "apartment_building_registration.csv"),
+    ("apartment-building-evaluation", "Apartment Building Evaluations 2023 - current.csv",
+     "apartment_building_evaluations_2023_plus.csv"),
+    ("apartment-building-evaluation", "Pre-2023 Apartment Building Evaluations.csv",
+     "apartment_building_evaluations_pre2023.csv"),
 ]
 GO_STATIONS_URL = "https://files.ontario.ca/opendata/go_train_stations_xslttransf.zip"
 
