@@ -249,33 +249,73 @@ Facts, numbers, tables and figure paths, organised by report section. Every numb
 | neighbourhood density | 11.4% |
 | transit | 4.7% |
 
-- **Investor view.** Land type comes from current zoning: private_market = residential / RA / CR / CRE / CL; institutional_public = institutional zones + parcels outside By-law 569-2013.
+- **Land types** (from current zoning; valid at forecast time):
+  - private_market = residential / RA / CR / CRE / CL
+  - institutional = I, IH, IE, IS, IPW, open space, utility
+  - zoning_unknown = outside By-law 569-2013 ("zoning unknown, verify")
+  - residential_unknown_zone = zoning_unknown with a registered rental building
+  - employment = E zones
 
-| | Parcels | Soft sites (≥3 storeys, FAR < 1) | Soft sites (≥4 storeys) | Displacement flag |
-|---|---|---|---|---|
-| Main list (private market) | 441,011 | 6,961 | 1,541 | 2,029 |
-| In Top 1% | 1,940 | 180 | 126 | 446 |
-| In Top 5% | 13,101 | 1,325 | 606 | 2,029 |
+| Land type | Opportunity parcels | Top 5% | Top 1% |
+|---|---|---|---|
+| private_market | 441,011 | 13,101 | 1,940 |
+| zoning_unknown | 18,474 | 5,691 | 1,580 |
+| employment | 5,558 | 2,442 | 315 |
+| institutional | 303 | 192 | 34 |
+| residential_unknown_zone | 286 | 201 | 69 |
+| total | 465,632 | 21,627 | 3,938 |
 
-  - Soft-site threshold check: 75% of rule-passing parcels are low-rise house lots (10 m limit). With ≥ 4 storeys that share is 32%.
+  - Land outside the private market is 5% of opportunity parcels, but 51% of the Top 1%.
+- **Soft sites (private-market opportunity parcels):**
+
+| Rule | All | Top 5% | Top 1% |
+|---|---|---|---|
+| **soft_site (headline): ≥ 4 storeys (12 m) unused height, FAR < 1** | 1,541 | 606 | 126 |
+| soft_site_3 (secondary): ≥ 3 storeys | 6,961 | 1,325 | 180 |
+
+  - 75% of soft_site_3 parcels are low-rise house lots (10 m limit), against 32% under the 4-storey rule.
   - Height limit is mapped for 94.6% of private-market parcels; 80% of RA parcels are missing it.
-  - Partnership list: 19,063 parcels, 1,683 in the Top 1%, of which 1,649 are non-569 land and 34 are institutional zones.
-- **Top 10 private-market sites (2025):**
+- **Buildable shortlist (headline investor list)** = Top 5% opportunity AND soft_site AND private_market AND no displacement flag AND not in the pipeline.
+  - Funnel: 21,627 Top 5% opportunity → 13,101 private market → 606 soft sites → **599 shortlist**. The displacement filter removes 7.
+  - **599 parcels: 125 in the Top 1%, 474 in 1–5%; 57 in Undersupplied hotspots.**
+  - With the 3-storey rule it would be 1,318.
+- **Top 10 of the buildable shortlist (2025)** (all Top 1%; "apps" = development applications within 500 m in the last 5 years):
 
-| # | Address | Neighbourhood | Lot m² | Built FAR | Unused height (m) | Flags |
-|---|---|---|---|---|---|---|
-| 1 | 275 Shuter St | Moss Park | 40,854 | 1.96 | −39 | displacement |
-| 2 | 20 Charles St E | Church-Wellesley | 3,508 | 3.56 | 15 | |
-| 3 | 120 Davisville Ave | South Eglinton-Davisville | 15,283 | 1.30 | −4 | |
-| 4 | 28 Wood St | Church-Wellesley | 16,554 | 5.01 | 1 | |
-| 5 | 15 Dundonald St | Church-Wellesley | 4,203 | 5.77 | −37 | displacement |
-| 6 | 241 Wellington St W | Wellington Place | 5,099 | 0.20 | 19 | soft site |
-| 7 | 43 Wellesley St E | Church-Wellesley | 3,153 | 9.21 | −2 | |
-| 8 | 524 Church St | Church-Wellesley | 3,320 | 6.48 | −5 | |
-| 9 | 60 Simcoe St | Wellington Place | 9,287 | 9.81 | 49 | |
-| 10 | 381 Richmond St E | Moss Park | 4,095 | 1.07 | 84 | |
+| # | Address (OBJECTID) | Neighbourhood | Percentile | Lot m² | Built FAR | Unused height (m) | Reasons |
+|---|---|---|---|---|---|---|---|
+| 1 | 241 Wellington St W | Wellington Place | 0.005 | 5,099 | 0.20 | 19 | large lot (top 2%); 32 apps; +2,137 net homes within 500 m |
+| 2 | 15 Wellesley St E | Church-Wellesley | 0.021 | 1,967 | 0.00 | 30 | 44 apps; large lot (top 3%); +2,730 homes |
+| 3 | 101 Balliol St | South Eglinton-Davisville | 0.026 | 3,346 | 0.77 | 31 | large lot (top 2%); 29 apps; +2,157 homes |
+| 4 | no address (5482092; 43.6443, −79.3921) | Wellington Place | 0.037 | 3,523 | 0.00 | 30 | large lot; 27 apps; vacant lot |
+| 5 | 57 Balliol St | South Eglinton-Davisville | 0.043 | 4,351 | 0.66 | 31 | large lot; 29 apps; +1,934 homes |
+| 6 | 3850 Sheppard Ave E | Tam O'Shanter-Sullivan | 0.068 | 95,462 | 0.96 | 22 | large lot (top 1%); 5 apps; 4 buildings on the lot |
+| 7 | no address (5482463; 43.6441, −79.3926) | Wellington Place | 0.069 | 2,750 | 0.00 | 18 | large lot; 31 apps; vacant lot |
+| 8 | 805 Don Mills Rd | Flemingdon Park | 0.070 | 14,364 | 0.00 | 14 | large lot (top 1%); 11 apps; vacant lot |
+| 9 | 10 Wilson Heights Blvd | Clanton Park | 0.077 | 10,767 | 0.00 | 56 | large lot (top 1%); 6 apps; no existing building |
+| 10 | 3801 Bloor St W | Etobicoke City Centre | 0.079 | 8,708 | 0.00 | 15 | large lot (top 1%); 18 apps; no existing building |
 
-  Typical reasons: "large lot (top 1–2%)", "30–49 development applications within 500 m", "+2,000–3,500 net new homes permitted within 500 m".
+- **Shortlist in Undersupplied hotspots (57),** best first:
+  - 36 Wychwood Park (Wychwood, 15,651 m²)
+  - 54 Woodfield Rd (Greenwood-Coxwell)
+  - 1335 and 1963 Eglinton Ave W
+  - 1070 Eastern Ave
+  - 716 Pape Ave
+  - 800 Vaughan Rd
+  - 300 Borden St
+  - 1549 Danforth Ave
+  - 330 Bathurst St
+  - Mostly vacant or low-rise avenue lots.
+- **For contrast: top 10 of the full private-market list** = mostly existing buildings.
+  - 275 Shuter St (displacement, 899 rental units)
+  - 20 Charles St E, 120 Davisville Ave, 28 Wood St
+  - 15 Dundonald St (displacement)
+  - 241 Wellington St W (the only soft site)
+  - 43 Wellesley St E, 524 Church St, 60 Simcoe St, 381 Richmond St E
+- **Institutional list (303 parcels):**
+  - Top: 101 Elm St, 550 University Ave, 1 Dartnell Ave, 2467 Eglinton Ave E, 3276 St Clair Ave E.
+- **Zoning-unknown list (18,760 parcels; top 1,000 exported):**
+  - Top: 31 Gerrard St E, 130 Queen St E, 400 Munster Ave, 345 University Ave, 136 Isabella St.
+  - 286 are residential_unknown_zone.
 - **Housing Demand Score:**
   - Demand = jobs within 5 km (2025 survey) / homes now (2021 households + net units of permits issued since 1 Jul 2021).
   - Supply coming = pipeline Active + Under Review residential units / homes now.
@@ -289,14 +329,20 @@ Facts, numbers, tables and figure paths, organised by report section. Every numb
 | Oversupplied | 35 | 910 | 212 | 0.54 | 0.68 |
 
   - **Highest-demand hotspots:** University (69.9 jobs per home), Cabbagetown-South St. James Town (36.7), Playter Estates-Danforth (28.0), Trinity-Bellwoods (26.1), Palmerston-Little Italy (25.2), North Riverdale (25.2), Blake-Jones (23.0), Casa Loma (22.5).
-  - **Top private-market hotspot sites:** 2290 and 2280 Dundas St W (Roncesvalles, ~17,800 m² each), 3080 Yonge St (Lawrence Park North), 140 Carlton St (displacement), 20 West Lodge Ave (displacement), 73 Oakvale Ave (Blake-Jones, 26,370 m², FAR 0.06).
-- **Exports (`outputs/app/`):** top_sites_2025.geojson 4.5 MB (≈ 0.6 MB gzipped); institutional_sites_2025.geojson 1.0 MB; neighbourhoods_2025.geojson 0.18 MB; model_summary.json.
+  - **Buildable shortlist parcels in hotspots:** 57 of 599 (see above).
+- **Exports (`outputs/app/`, documented in `outputs/app/DATA_CONTRACT.md`):**
+  - top_sites_2025.geojson: 5,292 parcels, 5.1 MB (0.55 MB gzipped); 599 with `shortlist = true`
+  - institutional_sites_2025.geojson: 303 parcels, 0.30 MB
+  - zoning_unknown_sites_2025.geojson: 1,000 parcels, 1.07 MB
+  - neighbourhoods_2025.geojson: 158 neighbourhoods, 0.19 MB
+  - model_summary.json
 - **Figures:**
   - `outputs/figures/final_calibration.png`
-  - `outputs/figures/final_forecast_2025.png`
+  - `outputs/figures/final_forecast_2025.png` (Top 1% by land type)
   - `outputs/figures/final_permutation_importance.png`
   - `outputs/figures/final_demand_quadrant.png`
-  - `outputs/figures/07_investor_view.png`
+  - `outputs/figures/final_shortlist.png`
+  - `outputs/figures/07_shortlist.png`
 
 ## 6. Limitations
 1. **Current parcels:** no historical parcel fabric or creation date; checked in every Property Boundaries version, whose fields are OBJECTID, F_TYPE, PARCELID, FEATURE_TYPE and STATEDAREA. Lot features carry the most weight (−39% CV, −36% test, 77% permutation).
@@ -305,12 +351,12 @@ Facts, numbers, tables and figure paths, organised by report section. Every numb
    - Parcel level: 14.7% and 15.0%.
    - Classification source: pipeline 57–61%, description keywords 34–40%.
    - Application recall in the top 1%: residential 0.43, non-residential 0.37.
-3. **Current zoning:** in the model it would leak (+19%), so it is used only in the investor view. Non-569 land includes private towers (e.g. 136 Isabella St).
+3. **Current zoning:** in the model it would leak (+19%), so it is used only in the investor view. 18,760 opportunity parcels lie outside By-law 569-2013 and are labelled "zoning unknown, verify" (286 hold a registered rental building).
 4. **Jobs data** cover only Secondary Plan Areas (2016: Downtown 511,200 jobs + 32 SPAs; 2025: 51 SPAs), so suburban demand is understated.
 5. **Outputs are uncalibrated:** 5–15× too high, so they are reported as tiers.
 6. **2021 snapshot uses 2019 massing.** The 2016 Census and Employment Survey were published in 2017; this is a documented exception.
 7. **Blind spot:** small-lot assemblies; inner suburbs (York recall 0.09, North York 0.14).
-8. **Height limit missing** for 80% of RA parcels, so soft sites are understated there.
+8. **Height limit missing** for 80% of RA parcels and all zoning-unknown parcels, so soft sites (and the shortlist) are understated there.
 
 ## 7. Ethics
 - **Displacement:**

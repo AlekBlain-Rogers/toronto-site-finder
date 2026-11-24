@@ -87,38 +87,50 @@ IN_PROGRESS = {"Active", "Under Review", "Built"}
 # ----------------------------------------------------------------------------- investor view (outputs only)
 PRIVATE_MARKET_ZONES = {"residential", "residential_apartment", "commercial_residential",
                         "commercial_res_employment", "commercial_local"}
-INSTITUTIONAL_PUBLIC_ZONES = {"institutional", "open_space", "utility_transportation", "not_in_bylaw"}
+INSTITUTIONAL_ZONES = {"institutional", "open_space", "utility_transportation"}
+LAND_TYPES = ["private_market", "institutional", "zoning_unknown", "residential_unknown_zone", "employment"]
+LAND_TYPE_LABEL = {"private_market": "private market (residential / mixed-use / commercial zone)",
+                   "institutional": "institutional / public (I, IH, IE, IS, IPW, open space, utility)",
+                   "zoning_unknown": "zoning unknown, verify (outside By-law 569-2013)",
+                   "residential_unknown_zone": "zoning unknown, contains a registered rental apartment building",
+                   "employment": "employment land (E, EH, EL, EO)"}
 
 
-def land_type(cat):
+def land_type(cat, rental_buildings=None):
     """Who could realistically buy the parcel, from CURRENT zoning (valid at forecast time).
-    private_market       residential (R*, RA), mixed-use (CR, CRE), local commercial (CL)
-    institutional_public institutional (I, IH, IE, IS, IPW), open space, utility, and parcels outside
-                         By-law 569-2013 (former by-laws: largely institutional / public / waterfront land)
-    employment           E, EH, EL, EO: private, but residential is not permitted without a conversion
+    private_market           residential (R*, RA), mixed-use (CR, CRE), local commercial (CL)
+    institutional            institutional (I, IH, IE, IS, IPW), open space, utility / transportation
+    zoning_unknown           outside By-law 569-2013 (former by-laws): "zoning unknown, verify"
+    residential_unknown_zone zoning_unknown AND the parcel holds a registered rental apartment building
+                             (needs `rental_buildings`, the number of such buildings per parcel)
+    employment               E, EH, EL, EO: private, but housing needs an employment-land conversion
     """
     cat = pd.Series(cat)
-    return pd.Series(np.select([cat.isin(PRIVATE_MARKET_ZONES), cat.isin(INSTITUTIONAL_PUBLIC_ZONES)],
-                               ["private_market", "institutional_public"], "employment"), index=cat.index)
+    out = pd.Series(np.select([cat.isin(PRIVATE_MARKET_ZONES), cat.isin(INSTITUTIONAL_ZONES), cat.eq("not_in_bylaw")],
+                              ["private_market", "institutional", "zoning_unknown"], "employment"), index=cat.index)
+    if rental_buildings is not None:
+        rb = np.asarray(rental_buildings)
+        out[(out == "zoning_unknown").to_numpy() & (rb > 0)] = "residential_unknown_zone"
+    return out
 
 
 STOREY_M = F.FLOOR_HEIGHT_M          # 3 m per storey, as for bf_floors
 
 
-def unused_capacity(f, min_storeys=3, max_far=1.0, midrise_storeys=4):
+def unused_capacity(f, max_far=1.0):
     """Investor-view fields (NOT model inputs):
-    unused_height_m   zoning height limit (Height Overlay) minus the tallest existing building
-    built_far         current floor-area ratio (bf_far)
-    soft_site         private_market AND unused height >= 3 storeys AND built FAR < 1.0
-    soft_site_midrise stricter variant: >= 4 storeys (12 m) of unused height
+    unused_height_m  zoning height limit (Height Overlay) minus the tallest existing building
+    built_far        current floor-area ratio (bf_far)
+    soft_site        HEADLINE: private_market AND unused height >= 4 storeys (12 m) AND built FAR < 1.0
+    soft_site_3      secondary, looser: >= 3 storeys (9 m); 75% of these are house lots with a 10 m limit
     Parcels without a mapped height limit (most RA, all non-569 parcels) get NaN and are never soft sites."""
     out = pd.DataFrame(index=f.index)
     out["unused_height_m"] = f["zoning_allowed_height_m"] - f["bf_max_height_m"]
     out["built_far"] = f["bf_far"]
     pm = land_type(f["zoning_category"]).to_numpy() == "private_market"
     low = out["built_far"] < max_far
-    out["soft_site"] = (pm & low & (out["unused_height_m"] >= min_storeys * STOREY_M)).astype("int8")
-    out["soft_site_midrise"] = (pm & low & (out["unused_height_m"] >= midrise_storeys * STOREY_M)).astype("int8")
+    out["soft_site"] = (pm & low & (out["unused_height_m"] >= 4 * STOREY_M)).astype("int8")
+    out["soft_site_3"] = (pm & low & (out["unused_height_m"] >= 3 * STOREY_M)).astype("int8")
     return out
 
 

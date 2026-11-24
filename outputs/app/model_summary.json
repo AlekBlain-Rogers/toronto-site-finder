@@ -1,7 +1,9 @@
 {
+  "version": "v1.0-backend",
   "model": {
     "file": "models/final_nn.pt",
     "architecture": "MLP 29 -> 128 -> 64 -> 1 (BatchNorm, LeakyReLU, dropout 0.3)",
+    "parameters": 12545,
     "training": "2016 snapshot (features 31 Dec 2016, OZ/SA submitted 2017-2021), Adam 1e-3, batch 1024, BCEWithLogits pos_weight sqrt(neg/pos), early stopping on 15% of neighbourhoods",
     "features": [
       "lot_area_m2",
@@ -111,18 +113,52 @@
     "mtsa": "+2-4% CV PR-AUC from MTSA boundaries approved in 2025; excluded"
   },
   "calibration": "Raw outputs are not probabilities (5-15x too high); use tiers and their observed 2021 hit rates.",
-  "label_composition": "Labels are any OZ/SA application; see notebook 07 section 1 for the non-residential share.",
+  "label_composition": "Labels are any OZ/SA application; 21.6% (2016) / 17.4% (2021) of positive applications are non-residential.",
   "investor_view": {
-    "land_type_rule": "private_market = residential/RA/CR/CRE/CL zones; institutional_public = institutional zones + parcels outside By-law 569-2013; employment = E zones (excluded from both lists)",
-    "soft_site_rule": "private_market AND >= 3 storeys (9 m) unused height (Height Overlay minus tallest building) AND built FAR < 1.0; soft_site_midrise uses >= 4 storeys",
-    "main_list_parcels": 441011,
-    "main_list_top1pct": 1940,
-    "soft_sites_main_list": 6961,
-    "soft_sites_top1pct": 180,
-    "soft_sites_midrise_main_list": 1541,
-    "displacement_flags_main_list": 2029,
-    "institutional_list_parcels": 19063,
-    "institutional_top1pct": 1683
+    "land_types": {
+      "private_market": "private market (residential / mixed-use / commercial zone)",
+      "institutional": "institutional / public (I, IH, IE, IS, IPW, open space, utility)",
+      "zoning_unknown": "zoning unknown, verify (outside By-law 569-2013)",
+      "residential_unknown_zone": "zoning unknown, contains a registered rental apartment building",
+      "employment": "employment land (E, EH, EL, EO)"
+    },
+    "land_type_counts": {
+      "private_market": {
+        "opportunity": 441011,
+        "top5pct": 13101,
+        "top1pct": 1940
+      },
+      "institutional": {
+        "opportunity": 303,
+        "top5pct": 192,
+        "top1pct": 34
+      },
+      "zoning_unknown": {
+        "opportunity": 18474,
+        "top5pct": 5691,
+        "top1pct": 1580
+      },
+      "residential_unknown_zone": {
+        "opportunity": 286,
+        "top5pct": 201,
+        "top1pct": 69
+      },
+      "employment": {
+        "opportunity": 5558,
+        "top5pct": 2442,
+        "top1pct": 315
+      }
+    },
+    "soft_site_rule": "private_market AND unused height (Height Overlay limit minus tallest building) >= 4 storeys (12 m) AND built FAR < 1.0; soft_site_3 uses >= 3 storeys (9 m)",
+    "shortlist_rule": "Top 5% opportunity AND soft_site AND private_market AND no displacement flag AND not in the pipeline",
+    "shortlist_parcels": 599,
+    "shortlist_top1pct": 125,
+    "shortlist_in_undersupplied_hotspots": 57,
+    "private_market_parcels": 441011,
+    "private_market_top1pct": 1940,
+    "soft_sites_private_market": 1541,
+    "soft_sites_3_private_market": 6961,
+    "displacement_flags": 2248
   },
   "neighbourhood_demand": {
     "definition": "jobs within 5 km (2025 survey, Secondary Plan Areas only) / homes now (2021 households + net permits)",

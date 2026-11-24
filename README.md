@@ -24,7 +24,8 @@ MGSC 673 (Deep Learning), individual project. The submission notebook is **[`not
   - The final NN ties gradient boosting and beats logistic regression (paired bootstrap).
 - **Validation design matters:** current zoning would inflate validation PR-AUC by 19% and random folds by 31%; both are avoided.
 - **Tiers:** Top 1% of parcels has a 2021 hit rate of 8.7% (26× the base rate); 1–5% has 3.0%.
-- **2025 forecast:** 3,938 Top 1% opportunity parcels, of which 1,940 are private-market land (180 soft sites). 35 "Undersupplied hotspot" neighbourhoods.
+- **2025 forecast:** 3,938 Top 1% opportunity parcels, of which 1,940 are private-market land.
+- **Buildable shortlist** (Top 5%, private market, ≥ 4 storeys of unused height, FAR < 1, no rental building, not in the pipeline): **599 parcels**, 57 of them in the 35 "Undersupplied hotspot" neighbourhoods.
 - **Displacement flag:** 2,248 Top 5% parcels hold rental apartment buildings (about 245,000 units).
 
 ## Reproduce
@@ -66,9 +67,9 @@ data/interim/      parcels_base, matched OZ/SA points, universes, stations.csv
 data/processed/    features_{2016,2021,2025}.parquet, scores_{2021,2025}.parquet, oof / bootstrap caches, prep_report.json
 models/            final_nn.pt (weights + fitted preprocessing; not in git, in the data zip)
 notebooks/         site_finder.ipynb (submission) + working notebooks 01-07
-src/               download, stations, universe, features, build_features, prepare, model, use, figures, package_data
+src/               download, stations, universe, features, build_features, prepare, model, use, figures, package_data, data_contract
 outputs/figures/   static figures (final_* = submission notebook)
-outputs/app/       web-map exports: top_sites_2025 / institutional_sites_2025 / neighbourhoods_2025 .geojson, model_summary.json
+outputs/app/       web-map exports (frozen v1.0-backend; see outputs/app/DATA_CONTRACT.md)
 outputs/runs/      learning curves of every logged NN run
 reports/           DATA_INVENTORY.md, FEATURES.md, experiments.csv, experiments_folds.csv, report_facts.md
 ```
