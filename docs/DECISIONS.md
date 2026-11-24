@@ -51,6 +51,7 @@ the pipeline uses them. Dates are when a decision was fixed. Results quoted here
 - **Labels:** OZ and SA applications.
   - An application point inside a parcel goes to that parcel; otherwise it snaps to the nearest parcel within **30 m**; otherwise it is dropped. Counts at 15, 30 and 50 m are reported.
   - **Assemblies:** every parcel of a multi-parcel application stays positive. `app_ids` are stored, so validation folds keep an application's parcels together and application-level metrics can be reported.
+- **Current zoning in the universe rules:** The universe excludes open-space and utility land using current zoning; a parcel rezoned away from these zones after the snapshot would be handled differently. The effect is expected to be small.
 - **Labels mean any OZ/SA application,** including institutional and non-residential projects (17–22% of positive applications). This was kept deliberately and quantified.
 
 ## 5. Leakage rules
@@ -127,7 +128,7 @@ the pipeline uses them. Dates are when a decision was fixed. Results quoted here
   - `zoning_unknown_sites_2025.geojson`
   - `neighbourhoods_2025.geojson`
   - `model_summary.json`
-- **Format:** all WGS84, simplified geometry, coordinates at 5 decimals.
+- **Format:** WGS84 (EPSG:4326), RFC 7946 GeoJSON. Coordinates are rounded to **5 decimals (about 1 m)**. Parcel outlines are simplified with a 2 m tolerance and neighbourhoods with 15 m. `web/public/data/` copies are written at 6 decimals, which does not change the 5-decimal values.
 
 ## 9. Conventions
 - **Seeds:** 42 for Python, NumPy and PyTorch.

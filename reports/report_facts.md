@@ -357,6 +357,7 @@ Facts, numbers, tables and figure paths, organised by report section. Every numb
 6. **2021 snapshot uses 2019 massing.** The 2016 Census and Employment Survey were published in 2017; this is a documented exception.
 7. **Blind spot:** small-lot assemblies; inner suburbs (York recall 0.09, North York 0.14).
 8. **Height limit missing** for 80% of RA parcels and all zoning-unknown parcels, so soft sites (and the shortlist) are understated there.
+9. **Universe uses current zoning:** The universe excludes open-space and utility land using current zoning; a parcel rezoned away from these zones after the snapshot would be handled differently. The effect is expected to be small.
 
 ## 7. Ethics
 - **Displacement:**
