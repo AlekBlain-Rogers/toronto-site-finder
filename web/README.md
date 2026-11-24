@@ -9,7 +9,8 @@ cd web
 npm install
 npm run dev          # http://localhost:5173/toronto-site-finder/  (also on your LAN: see the "Network" URL)
 npm run build        # production build in web/dist
-npm run screenshots -- phase1   # Playwright screenshots (phone / tablet / laptop) -> outputs/figures/ui/
+npm run screenshots -- phase2   # Playwright screenshots (phone / tablet / laptop) -> outputs/figures/ui/
+node scripts/share-test.mjs     # end-to-end test: build a view, Share, reopen the link in a new tab, compare
 ```
 
 - **Base path:** `/toronto-site-finder/`, for GitHub Pages.
