@@ -52,10 +52,6 @@ More commands and checks are in [`web/README.md`](web/README.md).
 ## Deploying the Opportunity Map
 The workflow [`.github/workflows/pages.yml`](.github/workflows/pages.yml) runs `npm ci && npm run build` in `web/` (base path `/toronto-site-finder/`, set in `web/vite.config.ts`) and publishes `web/dist`. It only runs when started by hand.
 
-**Step 1: choose one option.**
-- **A. Make the repository public.** Settings → General → Danger Zone → *Change repository visibility* → *Make public*. The code, notebooks and full git history become visible; data stay on Google Drive. Check the course rules on sharing project code first.
-- **B. Keep it private with GitHub Pro**, free through the GitHub Student Developer Pack (https://education.github.com/pack). Once Pro is active on the account, Pages can publish from a private repository. The published *site* is still public; only the repository stays private.
-
 **Step 1: turn on Pages.**
 1. Settings → Pages → *Build and deployment* → Source: **GitHub Actions**.
 2. Actions → **Deploy front end to Pages** → *Run workflow* → branch `main` → *Run workflow*.
