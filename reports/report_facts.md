@@ -85,7 +85,7 @@ Facts, numbers, tables and figure paths, organised by report section. Every numb
   3. MTSA quarantined.
   4. Current parcels documented as a limitation.
   5. Transforms fitted on training rows only.
-  6. Test loaded once, after the plan commit "Pre-registered 2021 test plan" (`593095f`).
+  6. Test loaded once, after the plan commit "Pre-registered 2021 test plan" (`8f3b2cf`).
 - **Preprocessing:** log1p of skewed features, signed log of net units, median fill, standardisation; all fitted on 2016 training rows.
 - **Network:**
   - Linear(29→128) → BatchNorm1d → LeakyReLU(0.01) → Dropout(0.3) → Linear(128→64) → BatchNorm1d → LeakyReLU → Dropout(0.3) → Linear(64→1).

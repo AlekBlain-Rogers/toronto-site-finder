@@ -27,7 +27,7 @@ LINE1_EXTENSION_2017 = {  # Toronto-York Spadina Subway Extension, opened 17 Dec
     "Downsview Park", "Finch West", "York University", "Pioneer Village",
     "Highway 407", "Vaughan Metropolitan Centre"}
 LINE6_OPENING_YEAR = 2025   # Line 6 Finch West opened December 2025
-LINE5_OPENING_YEAR = 2026   # Line 5 Eglinton - TO CONFIRM with the student
+LINE5_OPENING_YEAR = 2026   # Line 5 Eglinton
 SRT_CLOSING_YEAR = 2023     # Line 3 Scarborough RT closed July 2023
 
 # Ellesmere SRT station: no GTFS stop survives, so approximate coordinates are entered by hand

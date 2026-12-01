@@ -26,7 +26,7 @@
 | Employment Area boundaries | ❌ not needed (jobs feature uses 2016 SPAs + Centres only) | — |
 | Development Pipeline | ✅ present (no coordinates) | `Development Pipeline.csv` |
 
-The outline `.docx` itself is not in the project folder (a PDF copy was provided in chat).
+
 
 ## 2. Dataset by dataset
 

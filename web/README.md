@@ -23,4 +23,4 @@ node scripts/og-image.mjs [url]       # regenerate the link-preview image and ic
 ```
 
 - **Base path:** `/toronto-site-finder/`, for GitHub Pages.
-- **Deployment:** `.github/workflows/pages.yml` deploys `web/dist`. It is disabled (manual trigger only) while the repo is private.
+- **Deployment:** `.github/workflows/pages.yml` deploys `web/dist`. It runs when started by hand from the Actions tab.
